@@ -152,6 +152,12 @@ public class GuardService extends Service {
         lastQuery = Math.max(lastQuery, Math.min(now, newest + 1));
     }
 
+    /** The app on the screen, as far as the blocker knows. */
+    static String openApp() {
+        GuardService s = instance;
+        return s == null ? null : s.fgPkg;
+    }
+
     private boolean isHome(String p) {
         Intent home = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME);
         ResolveInfo ri = getPackageManager().resolveActivity(home, 0);
@@ -194,6 +200,7 @@ public class GuardService extends Service {
             Gray.apply(this, overlay.isShowing() ? getPackageName() : pkg);
         }
 
+        Study.tick(this);
         Notifier.update(this);
         Updater.backgroundCheck(this);
         Dnd.apply(this);

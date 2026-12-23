@@ -279,6 +279,13 @@ public class MainActivity extends Activity {
         homeRows.removeAllViews();
         boolean locked = Rules.planLocked(this);
 
+        // Study plan
+        homeRows.addView(Ui.section(this, "Study"), Ui.top(this, 22));
+        LinearLayout study = Ui.listCard(this);
+        study.addView(Ui.listRow(this, "📚", "Study plan", Study.summary(this),
+                v -> startActivity(new Intent(this, StudyActivity.class))));
+        homeRows.addView(study, Ui.top(this, 8));
+
         // Ways to disconnect
         homeRows.addView(Ui.section(this, "Ways to disconnect"), Ui.top(this, 22));
         LinearLayout ways = Ui.listCard(this);

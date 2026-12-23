@@ -4,10 +4,11 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 
-/** Starts the blocker again after the phone restarts or Focus Guard is updated. */
+/** Starts the blocker and study reminders again after a restart, an update, or a clock change. */
 public class BootReceiver extends BroadcastReceiver {
     @Override
     public void onReceive(Context c, Intent i) {
         GuardService.start(c);
+        Study.restore(c);
     }
 }

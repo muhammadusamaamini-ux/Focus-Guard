@@ -6,6 +6,7 @@ A personal Android app that blocks distracting apps and websites while you study
 - **Quick start**: from the notification (30 / 45 / 60 min), the "Focus" Quick Settings tile, or by long-pressing the app icon.
 - **Daily limits**: give apps a number of minutes per day. Once it's used up, the app is blocked until midnight.
 - **Bedtime**: distracting apps are blocked between the times you set. 5 emergency minutes per hour.
+- **Study plan**: reminders that open your notes, book, course or YouTube playlist, with a timer, a little extra time, and videos that continue where you stopped.
 - **Weekly lock**: daily limits and bedtime are locked for 7 days once saved. After that you can keep them for another week or change them.
 
 ## Getting the app
