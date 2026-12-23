@@ -47,6 +47,9 @@ public class GuardService extends Service {
     private long lastQuery;
     private long lastTickAt;
     private long lastBlock;
+    private long lastSync;
+    private volatile boolean syncing;
+    private String lastFgForSync;
     private String lastBlockKey;
 
     private final Runnable tick = new Runnable() {
@@ -168,6 +171,13 @@ public class GuardService extends Service {
 
         if (screenOn && UsageData.hasAccess(this)) {
             readForeground();
+            // App timers use Android's own usage records for the whole day (like Digital Wellbeing),
+            // refreshed every 30 seconds and whenever you switch apps.
+            if (fgPkg != null && !fgPkg.equals(lastFgForSync)) {
+                lastFgForSync = fgPkg;
+                lastSync = 0L;
+            }
+            syncUsage();
             String pkg = fgPkg;
             if (pkg != null && !ignored.contains(pkg) && !pkg.equals(getPackageName())) {
                 Integer lim = Rules.activeLimits(this).get(pkg);
@@ -195,6 +205,28 @@ public class GuardService extends Service {
             }
         }
         return screenOn ? 1_000L : 10_000L;
+    }
+
+    private void syncUsage() {
+        long now = SystemClock.elapsedRealtime();
+        if (syncing || now - lastSync < 30_000L) return;
+        final java.util.Map<String, Integer> limits = Rules.activeLimits(this);
+        if (limits.isEmpty()) return;
+        lastSync = now;
+        syncing = true;
+        final Context app = getApplicationContext();
+        new Thread(() -> {
+            try {
+                UsageData.Day d = UsageData.day(app, 0, UsageData.excluded(app));
+                for (String pkg : limits.keySet()) {
+                    Long ms = d.perApp.get(pkg);
+                    if (ms != null) Prefs.setUsageAtLeast(app, pkg, ms);
+                }
+            } catch (Exception ignoredErr) {
+            } finally {
+                syncing = false;
+            }
+        }).start();
     }
 
     private void warnIfNearLimit(String pkg, long used, int limitMin) {

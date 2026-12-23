@@ -185,6 +185,23 @@ public final class Prefs {
         usage(c).edit().putLong("c|" + pkg, 0L).apply();
     }
 
+    /** Raises today's count for an app to at least this much (from Android's own usage records). */
+    public static void setUsageAtLeast(Context c, String pkg, long ms) {
+        SharedPreferences u = usage(c);
+        String t = today();
+        SharedPreferences.Editor ed = u.edit();
+        long cur;
+        if (!t.equals(u.getString("_day", ""))) {
+            ed.clear();
+            ed.putString("_day", t);
+            cur = 0L;
+        } else {
+            cur = u.getLong(pkg, 0L);
+        }
+        if (ms > cur) ed.putLong(pkg, ms);
+        ed.apply();
+    }
+
     public static long addUsage(Context c, String pkg, long ms) {
         SharedPreferences u = usage(c);
         String t = today();
