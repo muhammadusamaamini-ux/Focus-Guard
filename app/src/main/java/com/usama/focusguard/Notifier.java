@@ -16,7 +16,7 @@ public final class Notifier {
     private Notifier() {}
 
     private static final String CHANNEL = "status";
-    private static final int ID_STATUS = 1;
+    static final int ID_STATUS = 1;
     private static final int ID_WEEK = 2;
     private static final int[] QUICK = {30, 45, 60};
 
@@ -28,10 +28,19 @@ public final class Notifier {
         String sig = signature(c);
         if (!force && sig.equals(lastSig)) return;
         lastSig = sig;
-
         NotificationManager nm = c.getSystemService(NotificationManager.class);
         if (nm == null) return;
-        ensureChannel(nm);
+        try {
+            nm.notify(ID_STATUS, build(c));
+        } catch (SecurityException ignored) {
+            // Notifications not allowed yet.
+        }
+    }
+
+    /** The always-on Focus Guard notification (it also keeps the blocker running). */
+    public static Notification build(Context c) {
+        NotificationManager nm = c.getSystemService(NotificationManager.class);
+        if (nm != null) ensureChannel(nm);
 
         Notification.Builder b = builder(c)
                 .setOngoing(true)
@@ -39,13 +48,7 @@ public final class Notifier {
                 .setShowWhen(false)
                 .setContentIntent(openApp(c));
 
-        if (Bank.active(c)) {
-            b.setContentTitle("🏦 Banking mode")
-                    .setContentText("The blocker is off while you use " + Bank.label(c)
-                            + (Prefs.getBool(c, "bank_auto_back")
-                            ? ". It turns back on by itself when you leave."
-                            : ". When you leave, you'll get a reminder to turn it back on."));
-        } else if (Rules.emergencyOn(c)) {
+        if (Rules.emergencyOn(c)) {
             b.setContentTitle("Emergency time")
                     .setContentText("Blocking comes back on automatically.");
             countdown(b, Prefs.getLong(c, "em_until"));
@@ -64,11 +67,7 @@ public final class Notifier {
             for (int m : QUICK) b.addAction(startAction(c, m));
         }
 
-        try {
-            nm.notify(ID_STATUS, b.build());
-        } catch (SecurityException ignored) {
-            // Notifications not allowed yet.
-        }
+        return b.build();
     }
 
     public static void weekOver(Context c) {
@@ -158,7 +157,6 @@ public final class Notifier {
     }
 
     private static String signature(Context c) {
-        if (Bank.active(c)) return "bank" + Bank.activeApp(c);
         if (Rules.emergencyOn(c)) return "em" + Prefs.getLong(c, "em_until");
         if (Rules.focusActive(c)) return "focus" + Rules.focusEndsAt(c);
         if (Rules.sleepNow(c)) return "sleep" + Rules.sleepEndsAt(c);

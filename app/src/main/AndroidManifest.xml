@@ -11,9 +11,12 @@
     <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" />
     <!-- Do Not Disturb at bedtime -->
     <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
-    <!-- Banking mode: check every 15 seconds, and switch the blocker back on after a restart -->
-    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
-    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    <!-- The blocker: no Accessibility. It shows the block screen over other apps and keeps running
+         in the background (with its notification), starting again after a restart. -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <!-- Lets the app see your installed apps so you can pick which to block -->
@@ -59,13 +62,6 @@
             android:exported="false" />
 
         <activity
-            android:name=".BlockActivity"
-            android:exported="false"
-            android:excludeFromRecents="true"
-            android:launchMode="singleTask"
-            android:taskAffinity="com.usama.focusguard.block" />
-
-        <activity
             android:name=".StartFocusActivity"
             android:exported="true"
             android:excludeFromRecents="true"
@@ -82,19 +78,13 @@
             android:exported="false" />
 
         <receiver
-            android:name=".BankReceiver"
+            android:name=".BootReceiver"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
-
-        <activity
-            android:name=".BankLaunchActivity"
-            android:exported="true"
-            android:excludeFromRecents="true"
-            android:taskAffinity="com.usama.focusguard.bank"
-            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
         <service
             android:name=".FocusTileService"
@@ -108,16 +98,12 @@
         </service>
 
         <service
-            android:name=".BlockerService"
-            android:exported="true"
-            android:label="@string/app_name"
-            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
-            <intent-filter>
-                <action android:name="android.accessibilityservice.AccessibilityService" />
-            </intent-filter>
-            <meta-data
-                android:name="android.accessibilityservice"
-                android:resource="@xml/accessibility_config" />
+            android:name=".GuardService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Blocks distracting apps during the user's own focus time and bedtime" />
         </service>
     </application>
 </manifest>

@@ -139,10 +139,11 @@ public class MainActivity extends Activity {
 
         accCard = Ui.card(this, Ui.WARN);
         accCard.addView(Ui.text(this, "⚠️ The blocker is switched off", 15, Ui.INK, true));
-        accCard.addView(Ui.text(this, "Nothing can be blocked until you turn on Focus Guard in Accessibility.",
+        accCard.addView(Ui.text(this, "Nothing can be blocked until you allow Usage access and Display over "
+                + "other apps. Banking apps aren't affected by either.",
                 13, Ui.INK, false), Ui.top(this, 2));
-        Button fix = Ui.button(this, "Turn it on", false);
-        fix.setOnClickListener(v -> startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
+        Button fix = Ui.button(this, "Set it up", false);
+        fix.setOnClickListener(v -> openTab(SETTINGS));
         accCard.addView(fix, Ui.top(this, 8));
         LinearLayout.LayoutParams accLp = Ui.top(this, 0);
         accLp.setMargins(Ui.dp(this, 14), Ui.dp(this, 10), Ui.dp(this, 14), 0);
@@ -329,9 +330,8 @@ public class MainActivity extends Activity {
         LinearLayout bankRow = Ui.listCard(this);
         int nb = Bank.apps(this).size();
         bankRow.addView(Ui.listRow(this, "🏦", "Banking apps",
-                Bank.active(this) ? "Banking mode on · blocker paused"
-                        : nb == 0 ? "Let banking apps run with the blocker on"
-                        : nb + (nb == 1 ? " banking app" : " banking apps"), v -> openTab(SETTINGS)));
+                (nb == 0 ? "Never blocked" : nb + (nb == 1 ? " banking app" : " banking apps") + " · never blocked"),
+                v -> openTab(SETTINGS)));
         homeRows.addView(bankRow, Ui.top(this, 8));
         LinearLayout red = Ui.listCard(this);
         red.addView(Ui.listRow(this, "🔔", "Manage notifications", "Choose which apps can notify you",
@@ -810,7 +810,7 @@ public class MainActivity extends Activity {
         if (on) {
             focusNote.setText(Rules.scheduleNow(this) && !Rules.focusOn(this)
                     ? "Your focus schedule is running. 2 emergency minutes every 20 minutes."
-                    : "Distracting apps, websites and settings are locked. 2 emergency minutes every 20 minutes.");
+                    : "Distracting apps and settings are locked. 2 emergency minutes every 20 minutes.");
         } else if (Rules.sleepNow(this)) {
             focusNote.setText("🌙 Bedtime is on until " + Prefs.clock(this, Prefs.sleepEnd(this)) + ".");
         } else {
@@ -823,14 +823,13 @@ public class MainActivity extends Activity {
         distractBox.removeAllViews();
         LinearLayout head = Ui.row(this);
         Set<String> apps = Rules.blockedApps(this);
-        Set<String> sites = Rules.blockedSites(this);
-        head.addView(Ui.text(this, apps.size() + (apps.size() == 1 ? " app" : " apps") + " · "
-                + sites.size() + (sites.size() == 1 ? " website" : " websites"), 16, Ui.INK, true),
+        head.addView(Ui.text(this, apps.size() + (apps.size() == 1 ? " distracting app" : " distracting apps"),
+                16, Ui.INK, true),
                 Ui.weight(this, 1f, 0));
         head.addView(Ui.text(this, "Edit ›", 14, Ui.INK, true));
         distractBox.addView(head);
         if (apps.isEmpty()) {
-            distractBox.addView(Ui.text(this, "Choose the apps and websites that distract you.", 13,
+            distractBox.addView(Ui.text(this, "Choose the apps that distract you. Add your browser to block websites too.", 13,
                     Ui.MUTED, false), Ui.top(this, 4));
         } else {
             LinearLayout iconsRow = Ui.row(this);
@@ -867,7 +866,7 @@ public class MainActivity extends Activity {
         final int mins = Prefs.getMinutes(this);
         new AlertDialog.Builder(this)
                 .setTitle("Start a " + mins + "-minute focus?")
-                .setMessage("Until it ends you won't be able to open your distracting apps or websites, "
+                .setMessage("Until it ends you won't be able to open your distracting apps, "
                         + "change your list, or switch Focus Guard off. You'll get 2 emergency minutes "
                         + "every 20 minutes.")
                 .setPositiveButton("Start", (d, w) -> {
@@ -912,11 +911,15 @@ public class MainActivity extends Activity {
 
         settingsBody.addView(Ui.section(this, "Permissions"), Ui.top(this, 22));
         LinearLayout perms = Ui.listCard(this);
-        permRow(perms, "Blocker (Accessibility)", "Blocks apps and websites", Rules.blockerOn(this),
-                () -> startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
-        perms.addView(Ui.divider(this));
-        permRow(perms, "Usage access", "Screen time on the dashboard", UsageData.hasAccess(this),
+        permRow(perms, "Usage access", "Sees which app is open · screen time", UsageData.hasAccess(this),
                 () -> startActivity(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)));
+        perms.addView(Ui.divider(this));
+        permRow(perms, "Display over other apps", "Shows the block screen", Rules.canOverlay(this),
+                () -> startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                        Uri.parse("package:" + getPackageName()))));
+        perms.addView(Ui.divider(this));
+        permRow(perms, "Battery: unrestricted", "Keeps the blocker running in the background", batteryOk(),
+                this::askBattery);
         perms.addView(Ui.divider(this));
         permRow(perms, "Notifications", "Start focus from the notification bar", !needsNotifications(),
                 this::askNotifications);
@@ -928,8 +931,9 @@ public class MainActivity extends Activity {
         settingsBody.addView(perms, Ui.top(this, 8));
 
         LinearLayout help = Ui.card(this, Ui.CARD);
-        help.addView(Ui.text(this, "If the Accessibility switch is greyed out: open App info, tap ⋮ (top right), "
-                + "then \"Allow restricted settings\", and try again.", 13, Ui.MUTED, false));
+        help.addView(Ui.text(this, "Focus Guard doesn't use Accessibility, so banking apps open normally. "
+                + "If an older version is still listed in Accessibility settings, you can switch it off there.",
+                13, Ui.MUTED, false));
         Button info = Ui.button(this, "Open App info", false);
         info.setOnClickListener(v -> startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
                 .setData(Uri.parse("package:" + getPackageName()))));
@@ -938,7 +942,7 @@ public class MainActivity extends Activity {
 
         if (!Gray.canControl(this)) {
             LinearLayout gray = Ui.card(this, Ui.WARN);
-            gray.addView(Ui.text(this, "One-time setup for grayscale and banking apps", 16, Ui.INK, true));
+            gray.addView(Ui.text(this, "One-time setup for grayscale", 16, Ui.INK, true));
             gray.addView(Ui.text(this, "Android only lets an app turn the screen gray after you allow it once "
                     + "from a computer, using this command:", 14, Ui.INK, false), Ui.top(this, 6));
             TextView cmd = Ui.text(this, Gray.GRANT_COMMAND, 13, Ui.INK, false);
@@ -971,42 +975,42 @@ public class MainActivity extends Activity {
     private void buildBankSection() {
         settingsBody.addView(Ui.section(this, "Banking apps"), Ui.top(this, 22));
         LinearLayout card = Ui.listCard(this);
-        TextView info = Ui.text(this, "Banking apps are never blocked. Banking and wallet apps on your phone "
-                + "are found automatically; add any that are missing. Some banking apps refuse to run while "
-                + "the blocker is on: Focus Guard then switches it off while you bank and back on as soon as "
-                + "you leave."
-                + (Bank.canSwitch(this) ? "" : "\n\nWithout the one-time laptop setup above, it still switches "
-                + "off by itself, but you'll need to switch it back on (a reminder pops up when you leave the "
-                + "banking app)."),
-                13, Ui.MUTED, false);
+        TextView info = Ui.text(this, "Banking apps are never blocked, and because Focus Guard doesn't use "
+                + "Accessibility, they open normally. Banking and wallet apps on your phone are found "
+                + "automatically; add any that are missing.", 13, Ui.MUTED, false);
         info.setPadding(Ui.dp(this, 16), Ui.dp(this, 14), Ui.dp(this, 16), Ui.dp(this, 6));
         card.addView(info);
         for (String pkg : Bank.apps(this)) {
             card.addView(Ui.divider(this));
             LinearLayout row = Ui.listRow(this, "🏦", Apps.label(this, pkg),
                     Bank.foundAutomatically(this, pkg) ? "Found automatically" : "Added by you", null);
-            Button open = Ui.chip(this, "Open");
-            Ui.setChip(this, open, true);
-            open.setOnClickListener(v -> Bank.open(this, pkg, null));
-            Button home = Ui.chip(this, "🏠");
-            home.setOnClickListener(v -> Bank.pinToHome(this, pkg));
             Button del = Ui.chip(this, "✕");
             del.setOnClickListener(v -> {
                 Bank.remove(this, pkg);
                 refreshSettings();
             });
-            row.addView(open);
-            for (Button b : new Button[]{home, del}) {
-                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                        LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-                lp.setMarginStart(Ui.dp(this, 6));
-                row.addView(b, lp);
-            }
+            row.addView(del);
             card.addView(row);
         }
         card.addView(Ui.divider(this));
         card.addView(Ui.listRow(this, "➕", "Add a banking app", null, v -> pickBankApp()));
         settingsBody.addView(card, Ui.top(this, 8));
+    }
+
+    private boolean batteryOk() {
+        if (Build.VERSION.SDK_INT < 23) return true;
+        android.os.PowerManager pm = (android.os.PowerManager) getSystemService(POWER_SERVICE);
+        return pm == null || pm.isIgnoringBatteryOptimizations(getPackageName());
+    }
+
+    @android.annotation.SuppressLint("BatteryLife")
+    private void askBattery() {
+        try {
+            startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                    Uri.parse("package:" + getPackageName())));
+        } catch (Exception e) {
+            startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS));
+        }
     }
 
     private void pickBankApp() {
@@ -1065,6 +1069,23 @@ public class MainActivity extends Activity {
     // Lifecycle
     // =====================================================================
 
+    /** Older versions added banking shortcuts that are no longer needed. */
+    private void clearOldBankShortcuts() {
+        if (Build.VERSION.SDK_INT < 25 || Prefs.getBool(this, "old_bank_shortcuts_cleared")) return;
+        try {
+            android.content.pm.ShortcutManager sm = getSystemService(android.content.pm.ShortcutManager.class);
+            if (sm != null) {
+                sm.removeAllDynamicShortcuts();
+                List<String> ids = new ArrayList<>();
+                for (String p : Bank.apps(this)) ids.add("bank_" + p);
+                for (String p : Prefs.getSet(this, "bank_apps")) ids.add("bank_" + p);
+                if (!ids.isEmpty()) sm.disableShortcuts(ids, "Open the banking app directly; it's never blocked.");
+            }
+        } catch (Exception ignored) {
+        }
+        Prefs.putBool(this, "old_bank_shortcuts_cleared", true);
+    }
+
     private void refreshTop() {
         accCard.setVisibility(Rules.blockerOn(this) ? View.GONE : View.VISIBLE);
         weekCard.setVisibility(Rules.weekOver(this) ? View.VISIBLE : View.GONE);
@@ -1073,7 +1094,8 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
-        if (Bank.active(this)) Bank.resume(this);
+        GuardService.start(this);
+        clearOldBankShortcuts();
         new Thread(() -> {
             Bank.detect(getApplicationContext());
             runOnUiThread(() -> {

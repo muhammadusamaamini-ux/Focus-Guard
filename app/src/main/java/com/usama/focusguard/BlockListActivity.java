@@ -62,7 +62,16 @@ public class BlockListActivity extends Activity {
         Collections.sort(saved);
         sitesInput.setText(TextUtils.join("\n", saved));
         sitesCard.addView(sitesInput, Ui.top(this, 8));
+        // Website blocking needed Accessibility, which Focus Guard no longer uses (so banking apps work).
+        // The saved list is kept but hidden; blocking a browser app blocks every site in it.
+        sitesCard.setVisibility(View.GONE);
         col.addView(sitesCard, Ui.top(this, 12));
+        LinearLayout webNote = Ui.card(this, Ui.CARD);
+        webNote.addView(Ui.text(this, "🌐 Websites", 17, Ui.INK, true));
+        webNote.addView(Ui.text(this, "Focus Guard no longer reads browser pages (that needed Accessibility, which "
+                + "banking apps don't allow). To keep distracting websites away during focus and bedtime, tick "
+                + "your browser in the list below.", 13, Ui.MUTED, false), Ui.top(this, 4));
+        col.addView(webNote, Ui.top(this, 12));
 
         // Apps
         LinearLayout appsCard = Ui.card(this, Ui.CARD);
@@ -101,7 +110,7 @@ public class BlockListActivity extends Activity {
         } else if (Rules.planLocked(this)) {
             lockText.setText("🔒 Your weekly plan is locked until "
                     + Prefs.dateTime(this, Prefs.getLong(this, "plan_lock"))
-                    + ". You can add more apps and websites, but the ones you had when you locked it "
+                    + ". You can add more apps, but the ones you had when you locked it "
                     + "stay on the list until then.");
             lockCard.setVisibility(View.VISIBLE);
         } else {

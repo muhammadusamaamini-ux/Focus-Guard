@@ -217,14 +217,13 @@ public final class Rules {
 
     // ---------- starting focus ----------
 
+    /** The blocker can work: Usage access (to see the open app) and Display over other apps (block screen). */
     public static boolean blockerOn(Context c) {
-        String enabled = Settings.Secure.getString(c.getContentResolver(),
-                Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
-        if (enabled == null) return false;
-        ComponentName me = new ComponentName(c, BlockerService.class);
-        String all = enabled.toLowerCase(Locale.US);
-        return all.contains(me.flattenToString().toLowerCase(Locale.US))
-                || all.contains(me.flattenToShortString().toLowerCase(Locale.US));
+        return UsageData.hasAccess(c) && canOverlay(c);
+    }
+
+    public static boolean canOverlay(Context c) {
+        return android.os.Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(c);
     }
 
     /** Starts focus from anywhere (app, notification, tile, home-screen shortcut). */
@@ -237,7 +236,8 @@ public final class Rules {
             toast(c, "Open Focus Guard and turn on the blocker first.");
             return false;
         }
-        if (blockedApps(c).isEmpty() && blockedSites(c).isEmpty()) {
+        GuardService.start(c);
+        if (blockedApps(c).isEmpty()) {
             toast(c, "Open Focus Guard and choose your distracting apps first.");
             return false;
         }
