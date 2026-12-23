@@ -1,6 +1,10 @@
 package com.usama.focusguard;
 
 import java.util.Calendar;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -74,6 +78,46 @@ final class StudyLogic {
         cal.setTimeInMillis(when - DAY_STARTS);
         return cal.get(Calendar.YEAR) * 10_000L + (cal.get(Calendar.MONTH) + 1) * 100L
                 + cal.get(Calendar.DAY_OF_MONTH);
+    }
+
+    /**
+     * Adds up the study log. month is 1 to 12, or 0 for the whole year.
+     * slots: time per day of the month (31), or per month of the year (12).
+     */
+    static Totals totals(Map<String, Long> log, int year, int month) {
+        Totals t = new Totals(month == 0 ? 12 : 31);
+        Set<String> days = new HashSet<>();
+        for (Map.Entry<String, Long> e : log.entrySet()) {
+            String key = e.getKey();
+            if (!key.matches("\\d{8}\\|.+")) continue;
+            int y = Integer.parseInt(key.substring(0, 4));
+            int m = Integer.parseInt(key.substring(4, 6));
+            int d = Integer.parseInt(key.substring(6, 8));
+            if (y != year || (month != 0 && m != month)) continue;
+            int slot = (month == 0 ? m : d) - 1;
+            if (slot < 0 || slot >= t.slots.length) continue;
+            long ms = e.getValue();
+            String id = key.substring(9);
+            t.slots[slot] += ms;
+            t.total += ms;
+            Long old = t.perTask.get(id);
+            t.perTask.put(id, (old == null ? 0L : old) + ms);
+            Integer n = t.daysPerTask.get(id);
+            t.daysPerTask.put(id, (n == null ? 0 : n) + 1);
+            days.add(key.substring(0, 8));
+        }
+        t.days = days.size();
+        return t;
+    }
+
+    static final class Totals {
+        final long[] slots;
+        long total;
+        int days;
+        final Map<String, Long> perTask = new HashMap<>();
+        final Map<String, Integer> daysPerTask = new HashMap<>();
+
+        Totals(int n) { slots = new long[n]; }
     }
 
     /** The first web address in some text (YouTube's Share button can add words around it). */

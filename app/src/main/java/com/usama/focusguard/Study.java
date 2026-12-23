@@ -26,6 +26,8 @@ final class Study {
 
     private Study() {}
 
+    private static final String BOOKS = "book shelf";
+    private static final String BOOKS_PKG = "com.usama.bookshelf";
     static final int STEP = 2;   // minutes added by the "+2 min" button
     private static final long MISSED = 2 * 60 * Rules.MIN;   // reminders this late are still shown
 
@@ -60,7 +62,7 @@ final class Study {
         course.link = "https://academy.claude.com/";
         l.add(course);
         StudyTask book = new StudyTask("book", "Book reading", StudyTask.APP, 20, 4, false, -1, 127);
-        book.find = "shelfmark";
+        book.find = BOOKS;
         l.add(book);
         return l;
     }
@@ -92,11 +94,11 @@ final class Study {
     }
 
     static void remove(Context c, String id) {
+        if (id.equals(currentId(c))) finish(c);
         List<StudyTask> l = tasks(c);
         for (int i = l.size() - 1; i >= 0; i--) if (l.get(i).id.equals(id)) l.remove(i);
         save(c, l);
         Prefs.sp(c).edit().remove("st_snz_" + id).remove("st_done_" + id).remove("st_pos_" + id).commit();
-        if (id.equals(currentId(c))) finish(c);
         StudyNotes.cancelReminder(c, id);
         checkReminders(c);
     }
@@ -242,10 +244,12 @@ final class Study {
         }
         StudyNotes.cancelReminder(c, id);
         if (!again) {
+            logTime(c);   // time from a session this one replaces
             StudyOverlay.hide();
             StudyNotes.cancelOver(c);
-            long end = System.currentTimeMillis() + t.minutes * Rules.MIN;
-            Prefs.sp(c).edit().putString("st_id", id).putLong("st_end", end).putLong("st_extra", 0L)
+            long begin = System.currentTimeMillis();
+            long end = begin + t.minutes * Rules.MIN;
+            Prefs.sp(c).edit().putString("st_id", id).putLong("st_begin", begin).putLong("st_end", end).putLong("st_extra", 0L)
                     .putBoolean("st_over", false).putString("st_pkg", pkg)
                     .putLong("st_snz_" + id, 0L).commit();
             alarm(c, StudyReceiver.END, end);
@@ -257,13 +261,18 @@ final class Study {
         }
     }
 
-    /** True if the task has something to open. Finds Engineer's Desk and Shelfmark by name. */
+    /** True if the task has something to open. Finds Engineer's Desk and Book Shelf by name. */
     static boolean ready(Context c, StudyTask t) {
         if (StudyTask.VIDEO.equals(t.type)) return StudyLogic.youtube(t.link) != null;
         if (StudyTask.LINK.equals(t.type)) return !StudyLogic.firstUrl(t.link).isEmpty();
         PackageManager pm = c.getPackageManager();
         if (!t.pkg.isEmpty()) return pm.getLaunchIntentForPackage(t.pkg) != null;
         if (t.find.isEmpty()) return false;
+        if (t.find.equals("shelfmark")) t.find = BOOKS;   // the app's older name
+        if (t.find.equals(BOOKS) && pm.getLaunchIntentForPackage(BOOKS_PKG) != null) {
+            t.pkg = BOOKS_PKG;
+            return true;
+        }
         // Looking through every app is slow, so a miss is remembered for a few seconds.
         Long missed = MISSES.get(t.find);
         if (missed != null && System.currentTimeMillis() - missed < 20_000L) return false;
@@ -291,6 +300,7 @@ final class Study {
             i = new Intent(Intent.ACTION_VIEW, Uri.parse(StudyLogic.firstUrl(t.link)));
         } else {
             i = c.getPackageManager().getLaunchIntentForPackage(t.pkg);
+            if (BOOKS_PKG.equals(t.pkg)) i.putExtra("bookshelf_keep_reading", true);   // straight to the last book
         }
         return i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
     }
@@ -321,6 +331,7 @@ final class Study {
                 return;
             }
         }
+        logTime(c);
         Prefs.sp(c).edit().putBoolean("st_over", true)
                 .putLong("st_done_" + currentId(c), StudyLogic.studyDay(now)).commit();
         alarm(c, StudyReceiver.END, 0L);
@@ -352,12 +363,23 @@ final class Study {
         int add = Math.min(STEP, extraLeft(c));
         if (add < 1) return;
         StudyOverlay.hide();
+        Prefs.putLong(c, "st_begin", System.currentTimeMillis());
         addTime(c, add, System.currentTimeMillis() + add * Rules.MIN);
         if (StudyPlayerActivity.showing != null) StudyPlayerActivity.showing.carryOn();
     }
 
+    /** Saves the time studied since the session (or its extra time) began. Never more than was planned. */
+    private static void logTime(Context c) {
+        long begin = Prefs.getLong(c, "st_begin");
+        if (begin <= 0L) return;
+        Prefs.putLong(c, "st_begin", 0L);
+        StudyTask t = find(c, currentId(c));
+        if (t != null) StudyLog.add(c, t, begin, Math.min(System.currentTimeMillis(), endsAt(c)) - begin);
+    }
+
     /** Ends the session, whether the time was over or stopped early. */
     static void finish(Context c) {
+        logTime(c);
         StudyOverlay.hide();
         alarm(c, StudyReceiver.END, 0L);
         Prefs.sp(c).edit().putString("st_id", "").putLong("st_end", 0L).putBoolean("st_over", false).commit();

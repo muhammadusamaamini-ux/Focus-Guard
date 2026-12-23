@@ -53,7 +53,7 @@ public class StudyEditActivity extends Activity {
                 task.link = shared;
             }
         } else {
-            Study.ready(this, task);   // fills in Engineer's Desk or Shelfmark if installed
+            Study.ready(this, task);   // fills in Engineer's Desk or Book Shelf if installed
         }
 
         LinearLayout col = Ui.page(this);

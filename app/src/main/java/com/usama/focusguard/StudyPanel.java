@@ -60,6 +60,18 @@ final class StudyPanel {
         }
         body.addView(wakeCard(), Ui.top(a, 12));
 
+        java.util.Calendar cal = java.util.Calendar.getInstance();
+        cal.setTimeInMillis(StudyLogic.dayStart(System.currentTimeMillis()));
+        StudyLogic.Totals month = StudyLogic.totals(StudyLog.all(a), cal.get(java.util.Calendar.YEAR),
+                cal.get(java.util.Calendar.MONTH) + 1);
+        LinearLayout stats = Ui.listCard(a);
+        stats.addView(Ui.listRow(a, R.drawable.i_chart_column, "Study stats", month.total == 0L
+                        ? "Your time by month and year"
+                        : "This month: " + Prefs.duration(month.total) + " on " + month.days
+                        + (month.days == 1 ? " day" : " days"),
+                v -> a.startActivity(new Intent(a, StudyStatsActivity.class))));
+        body.addView(stats, Ui.top(a, 12));
+
         List<StudyTask> today = new ArrayList<>();
         List<StudyTask> other = new ArrayList<>();
         for (StudyTask t : Study.tasks(a)) (Study.isToday(a, t) ? today : other).add(t);
