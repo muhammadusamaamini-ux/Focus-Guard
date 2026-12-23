@@ -41,8 +41,10 @@ public final class Notifier {
 
         if (Bank.active(c)) {
             b.setContentTitle("🏦 Banking mode")
-                    .setContentText("The blocker is paused while you use " + Bank.label(c)
-                            + ". It turns back on by itself when you leave.");
+                    .setContentText("The blocker is off while you use " + Bank.label(c)
+                            + (Prefs.getBool(c, "bank_auto_back")
+                            ? ". It turns back on by itself when you leave."
+                            : ". When you leave, you'll get a reminder to turn it back on."));
         } else if (Rules.emergencyOn(c)) {
             b.setContentTitle("Emergency time")
                     .setContentText("Blocking comes back on automatically.");
@@ -127,9 +129,19 @@ public final class Notifier {
         ensureChannel(nm);
         Intent i = new Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        Notification n = builder(c)
-                .setContentTitle("Turn Focus Guard back on")
-                .setContentText("Nothing is blocked right now. Tap here after banking to switch it back on.")
+        String ch = CHANNEL;
+        if (Build.VERSION.SDK_INT >= 26) {
+            ch = "reminders";
+            if (nm.getNotificationChannel(ch) == null) {
+                nm.createNotificationChannel(new NotificationChannel(ch, "Reminders",
+                        NotificationManager.IMPORTANCE_HIGH));
+            }
+        }
+        Notification.Builder rb = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(c, ch)
+                : new Notification.Builder(c).setPriority(Notification.PRIORITY_HIGH);
+        Notification n = rb.setSmallIcon(R.drawable.ic_tile).setColor(Color.parseColor(Ui.DARK))
+                .setContentTitle("Banking done? Turn Focus Guard back on")
+                .setContentText("Nothing is blocked right now. Tap, open Focus Guard and switch it on.")
                 .setOngoing(true)
                 .setContentIntent(PendingIntent.getActivity(c, 9, i,
                         PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT))

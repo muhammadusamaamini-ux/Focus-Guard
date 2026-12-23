@@ -186,14 +186,18 @@ public final class Bank {
 
     /** Turns the blocker off for a banking app and starts watching for when to turn it back on. */
     private static boolean pause(Context c, String pkg) {
-        if (!canSwitch(c)) return false;
+        boolean autoBack = canSwitch(c);
+        BlockerService svc = BlockerService.instance;
+        if (!autoBack && svc == null) return false;   // the blocker is already off
         Prefs.sp(c).edit().putBoolean("bank_mode", true).putString("bank_pkg", pkg)
+                .putBoolean("bank_auto_back", autoBack)
                 .putLong("bank_since", System.currentTimeMillis()).commit();
         Notifier.update(c, true);
         scheduleCheck(c);
         try {
-            blockerOff(c);
-        } catch (SecurityException e) {
+            if (autoBack) blockerOff(c);
+            else svc.disableSelf();   // Android lets the blocker switch itself off, no permission needed
+        } catch (Exception e) {
             Prefs.sp(c).edit().putBoolean("bank_mode", false).commit();
             return false;
         }
@@ -205,11 +209,15 @@ public final class Bank {
         boolean was = active(c);
         Prefs.sp(c).edit().putBoolean("bank_mode", false).commit();
         cancelCheck(c);
-        if (was && canSwitch(c)) {
-            try {
-                blockerOn(c);
-            } catch (SecurityException ignored) {
+        if (was) {
+            if (canSwitch(c)) {
+                try {
+                    blockerOn(c);
+                } catch (SecurityException ignored) {
+                }
             }
+            // Couldn't switch it back on by itself: remind you, with a one-tap shortcut.
+            if (!Rules.blockerOn(c)) Notifier.blockerOffReminder(c);
         }
         Notifier.update(c, true);
     }
@@ -232,33 +240,16 @@ public final class Bank {
 
     /** Called by the blocker when a banking app is opened directly. */
     public static void openedDirectly(Context c, String pkg) {
-        if (active(c) || !canSwitch(c)) return;
+        if (active(c)) return;
         if (pause(c, pkg)) {
-            Rules.toast(c, "🏦 Banking mode on. If " + Apps.label(c, pkg)
+            Rules.toast(c, "🏦 Banking mode on: the blocker is off. If " + Apps.label(c, pkg)
                     + " shows a warning, close it and open it again.");
         }
     }
 
     /** "Open" button / shortcut: switch the blocker off first, then open the banking app. */
     public static void open(Activity a, String pkg, Runnable afterLaunch) {
-        if (!canSwitch(a)) {
-            new AlertDialog.Builder(a)
-                    .setTitle("Switch the blocker off for banking?")
-                    .setMessage("Banking apps may refuse to run while the blocker is on. Without the one-time "
-                            + "laptop setup, Focus Guard can't do this by itself: on the next screen, open "
-                            + "Focus Guard and turn it off, then turn it back on after banking. A notification "
-                            + "will remind you.\n\nFor it to happen automatically, run this once from your "
-                            + "laptop:\n" + Gray.GRANT_COMMAND)
-                    .setPositiveButton("Switch off now", (d, w) -> {
-                        manualOff(a);
-                        if (afterLaunch != null) afterLaunch.run();
-                    })
-                    .setNegativeButton("Cancel", (d, w) -> { if (afterLaunch != null) afterLaunch.run(); })
-                    .setOnCancelListener(d -> { if (afterLaunch != null) afterLaunch.run(); })
-                    .show();
-            return;
-        }
-        pause(a, pkg);
+        boolean paused = pause(a, pkg);
         // Give Android a moment to switch Accessibility off before the bank app checks for it.
         new Handler(Looper.getMainLooper()).postDelayed(() -> {
             Intent i = a.getPackageManager().getLaunchIntentForPackage(pkg);
@@ -270,7 +261,7 @@ public final class Bank {
                 }
             }
             if (afterLaunch != null) afterLaunch.run();
-        }, 900L);
+        }, paused ? 900L : 0L);
     }
 
     // ---------- watching for when to switch back on ----------

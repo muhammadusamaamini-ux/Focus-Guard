@@ -90,6 +90,7 @@ public class BlockerService extends AccessibilityService {
     @Override
     protected void onServiceConnected() {
         super.onServiceConnected();
+        instance = this;
         ignored.add("com.android.systemui");
         ignored.add(getPackageName());
         try {
@@ -213,11 +214,7 @@ public class BlockerService extends AccessibilityService {
 
         // 0. Banking apps: step aside so they can run (they refuse while Accessibility is on).
         if (Bank.apps(this).contains(pkg)) {
-            if (Bank.canSwitch(this)) {
-                Bank.openedDirectly(this, pkg);
-            } else {
-                showBankHelp(pkg);
-            }
+            Bank.openedDirectly(this, pkg);
             return;
         }
 
@@ -316,6 +313,9 @@ public class BlockerService extends AccessibilityService {
     }
 
     private BlockOverlay overlay;
+
+    /** The running blocker, so banking mode can ask it to switch itself off. */
+    static volatile BlockerService instance;
     private String bankHelpShownFor;
     private long bankHelpShownAt;
 
@@ -336,6 +336,7 @@ public class BlockerService extends AccessibilityService {
 
     @Override
     public void onDestroy() {
+        if (instance == this) instance = null;
         handler.removeCallbacks(tick);
         if (overlay != null) overlay.hide();
         super.onDestroy();

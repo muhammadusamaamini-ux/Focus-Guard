@@ -975,8 +975,9 @@ public class MainActivity extends Activity {
                 + "are found automatically; add any that are missing. Some banking apps refuse to run while "
                 + "the blocker is on: Focus Guard then switches it off while you bank and back on as soon as "
                 + "you leave."
-                + (Bank.canSwitch(this) ? "" : "\n\nWithout the one-time laptop setup above, you'll be asked to "
-                + "switch it off and back on yourself."),
+                + (Bank.canSwitch(this) ? "" : "\n\nWithout the one-time laptop setup above, it still switches "
+                + "off by itself, but you'll need to switch it back on (a reminder pops up when you leave the "
+                + "banking app)."),
                 13, Ui.MUTED, false);
         info.setPadding(Ui.dp(this, 16), Ui.dp(this, 14), Ui.dp(this, 16), Ui.dp(this, 6));
         card.addView(info);
