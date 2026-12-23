@@ -971,16 +971,19 @@ public class MainActivity extends Activity {
     private void buildBankSection() {
         settingsBody.addView(Ui.section(this, "Banking apps"), Ui.top(this, 22));
         LinearLayout card = Ui.listCard(this);
-        TextView info = Ui.text(this, "Banking apps won't open while the blocker is on. Add yours here: when you "
-                + "open one, Focus Guard switches the blocker off and turns it back on by itself as soon as "
-                + "you leave the banking app."
-                + (Bank.canSwitch(this) ? "" : "\n\nThis needs the one-time computer setup shown above."),
+        TextView info = Ui.text(this, "Banking apps are never blocked. Banking and wallet apps on your phone "
+                + "are found automatically; add any that are missing. Some banking apps refuse to run while "
+                + "the blocker is on: Focus Guard then switches it off while you bank and back on as soon as "
+                + "you leave."
+                + (Bank.canSwitch(this) ? "" : "\n\nWithout the one-time laptop setup above, you'll be asked to "
+                + "switch it off and back on yourself."),
                 13, Ui.MUTED, false);
         info.setPadding(Ui.dp(this, 16), Ui.dp(this, 14), Ui.dp(this, 16), Ui.dp(this, 6));
         card.addView(info);
         for (String pkg : Bank.apps(this)) {
             card.addView(Ui.divider(this));
-            LinearLayout row = Ui.listRow(this, "🏦", Apps.label(this, pkg), "Opens with the blocker paused", null);
+            LinearLayout row = Ui.listRow(this, "🏦", Apps.label(this, pkg),
+                    Bank.foundAutomatically(this, pkg) ? "Found automatically" : "Added by you", null);
             Button open = Ui.chip(this, "Open");
             Ui.setChip(this, open, true);
             open.setOnClickListener(v -> Bank.open(this, pkg, null));
@@ -1070,6 +1073,15 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         if (Bank.active(this)) Bank.resume(this);
+        new Thread(() -> {
+            Bank.detect(getApplicationContext());
+            runOnUiThread(() -> {
+                if (!isFinishing()) {
+                    refreshSettings();
+                    refreshHomeRows();
+                }
+            });
+        }).start();
         if (needsNotifications() && !Prefs.getBool(this, "asked_notif")) {
             Prefs.putBool(this, "asked_notif", true);
             requestPermissions(new String[]{NOTIF_PERM}, 7);

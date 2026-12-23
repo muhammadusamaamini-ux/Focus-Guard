@@ -47,19 +47,74 @@ public final class Bank {
 
     // ---------- list of banking apps ----------
 
-    public static Set<String> apps(Context c) { return Prefs.getSet(c, KEY_APPS); }
+    /** Your banking apps: the ones you added plus the ones found automatically. */
+    public static Set<String> apps(Context c) {
+        Set<String> s = Prefs.getSet(c, KEY_APPS);
+        Set<String> hidden = Prefs.getSet(c, "bank_hidden");
+        for (String p : Prefs.getSet(c, "bank_auto")) if (!hidden.contains(p)) s.add(p);
+        return s;
+    }
+
+    public static boolean foundAutomatically(Context c, String pkg) {
+        return Prefs.getSet(c, "bank_auto").contains(pkg) && !Prefs.getSet(c, KEY_APPS).contains(pkg);
+    }
 
     public static void add(Context c, String pkg) {
-        Set<String> s = apps(c);
+        Set<String> s = Prefs.getSet(c, KEY_APPS);
         s.add(pkg);
         Prefs.putSet(c, KEY_APPS, s);
+        Set<String> h = Prefs.getSet(c, "bank_hidden");
+        h.remove(pkg);
+        Prefs.putSet(c, "bank_hidden", h);
         updateShortcuts(c);
     }
 
     public static void remove(Context c, String pkg) {
-        Set<String> s = apps(c);
+        Set<String> s = Prefs.getSet(c, KEY_APPS);
         s.remove(pkg);
         Prefs.putSet(c, KEY_APPS, s);
+        if (Prefs.getSet(c, "bank_auto").contains(pkg)) {
+            Set<String> h = Prefs.getSet(c, "bank_hidden");
+            h.add(pkg);
+            Prefs.putSet(c, "bank_hidden", h);
+        }
+        updateShortcuts(c);
+    }
+
+    // Banks and wallets, by name. Short codes must match a whole word ("UBL", not "pUBLic").
+    private static final String[] WORDS = {"hbl", "ubl", "mcb", "abl", "nbp", "bop", "bahl", "bafl", "js",
+            "raast", "upaisa"};
+    private static final String[] PARTS = {"bank", "wallet", "easypaisa", "jazzcash", "nayapay", "sadapay",
+            "meezan", "alfalah", "askari", "faysal", "habib", "myabl", "allied", "paypal", "payoneer",
+            "keenu", "simpaisa", "konnect", "finja"};
+
+    static boolean looksLikeBank(String label, String pkg) {
+        String l = (label + " " + pkg).toLowerCase(Locale.US);
+        for (String p : PARTS) if (l.contains(p)) return true;
+        for (String w : l.split("[^a-z0-9]+")) {
+            for (String x : WORDS) if (w.equals(x)) return true;
+        }
+        return false;
+    }
+
+    /** Finds banking and wallet apps on the phone. Call from a background thread. */
+    public static void detect(Context c) {
+        Set<String> found = new HashSet<>();
+        try {
+            android.content.pm.PackageManager pm = c.getPackageManager();
+            Intent launcher = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
+            Set<String> browsers = browsers(c);
+            for (ResolveInfo ri : pm.queryIntentActivities(launcher, 0)) {
+                String pkg = ri.activityInfo.packageName;
+                // Found by name, so banks are never blocked, even if one was put on a list by mistake.
+                if (looksLikeBank(String.valueOf(ri.loadLabel(pm)), pkg) && !browsers.contains(pkg)
+                        && !pkg.equals(c.getPackageName()) && !pkg.contains("settings")) {
+                    found.add(pkg);
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        Prefs.putSet(c, "bank_auto", found);
         updateShortcuts(c);
     }
 
@@ -159,6 +214,22 @@ public final class Bank {
         Notifier.update(c, true);
     }
 
+    /** While true, Focus Guard's settings page isn't blocked, so you can switch it off for banking. */
+    public static boolean manualWindow(Context c) {
+        return System.currentTimeMillis() < Prefs.getLong(c, "bank_manual_until");
+    }
+
+    /** Without the laptop permission: open Accessibility settings so you can switch the blocker off. */
+    public static void manualOff(Context c) {
+        Prefs.putLong(c, "bank_manual_until", System.currentTimeMillis() + 3 * Rules.MIN);
+        Notifier.blockerOffReminder(c);
+        Intent i = new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        try {
+            c.startActivity(i);
+        } catch (Exception ignored) {
+        }
+    }
+
     /** Called by the blocker when a banking app is opened directly. */
     public static void openedDirectly(Context c, String pkg) {
         if (active(c) || !canSwitch(c)) return;
@@ -172,11 +243,17 @@ public final class Bank {
     public static void open(Activity a, String pkg, Runnable afterLaunch) {
         if (!canSwitch(a)) {
             new AlertDialog.Builder(a)
-                    .setTitle("One-time setup needed")
-                    .setMessage("To switch the blocker off for banking apps, Focus Guard needs the same one-time "
-                            + "permission as grayscale. Run this command once from your laptop:\n\n"
-                            + Gray.GRANT_COMMAND)
-                    .setPositiveButton("OK", (d, w) -> { if (afterLaunch != null) afterLaunch.run(); })
+                    .setTitle("Switch the blocker off for banking?")
+                    .setMessage("Banking apps may refuse to run while the blocker is on. Without the one-time "
+                            + "laptop setup, Focus Guard can't do this by itself: on the next screen, open "
+                            + "Focus Guard and turn it off, then turn it back on after banking. A notification "
+                            + "will remind you.\n\nFor it to happen automatically, run this once from your "
+                            + "laptop:\n" + Gray.GRANT_COMMAND)
+                    .setPositiveButton("Switch off now", (d, w) -> {
+                        manualOff(a);
+                        if (afterLaunch != null) afterLaunch.run();
+                    })
+                    .setNegativeButton("Cancel", (d, w) -> { if (afterLaunch != null) afterLaunch.run(); })
                     .setOnCancelListener(d -> { if (afterLaunch != null) afterLaunch.run(); })
                     .show();
             return;

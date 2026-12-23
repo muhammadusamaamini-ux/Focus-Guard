@@ -39,6 +39,7 @@ public class BlockOverlay {
     String reason;
     String pkg;
     private long confirmUntil;
+    private long shownAt;
 
     private final Runnable tick = new Runnable() {
         @Override
@@ -60,6 +61,7 @@ public class BlockOverlay {
         this.reason = reason;
         this.pkg = pkg;
         this.confirmUntil = 0L;
+        this.shownAt = System.currentTimeMillis();
         if (root == null) {
             build();
             WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
@@ -124,7 +126,15 @@ public class BlockOverlay {
         timer.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
 
         homeBtn = Ui.button(c, "Back to studying", true);
-        homeBtn.setOnClickListener(v -> goHome());
+        homeBtn.setOnClickListener(v -> {
+            if ("bank".equals(reason)) {
+                // "Not now": the banking app works anyway, so don't ask again for it.
+                if (pkg != null) Prefs.putBool(svc, "bank_help_off_" + pkg, true);
+                hide();
+            } else {
+                goHome();
+            }
+        });
 
         emBtn = Ui.button(c, "", false);
         emBtn.setTextColor(Color.parseColor(Ui.LIGHT));
@@ -172,6 +182,23 @@ public class BlockOverlay {
         emNote.setVisibility(View.GONE);
         homeBtn.setText("Back to studying");
 
+        if ("bank".equals(reason)) {
+            long wait = Math.max(0L, shownAt + 30_000L - now);
+            icon.setText("🏦");
+            title.setText("Banking app");
+            message.setText(appName() + " may refuse to run while Focus Guard's blocker is on.\n\n"
+                    + "To bank now, switch the blocker off, then switch it back on when you're done. "
+                    + "Tip: the one-time laptop setup in Settings makes this automatic.");
+            timer.setText("");
+            homeBtn.setText("Not now");
+            emBtn.setVisibility(View.VISIBLE);
+            emNote.setVisibility(View.VISIBLE);
+            emBtn.setText(wait > 0 ? "Switch off for banking (" + Prefs.format(wait) + ")" : "Switch off for banking");
+            Ui.enable(emBtn, wait == 0);
+            emNote.setText("On the next screen, open Focus Guard and turn it off.\n"
+                    + "If the app works fine, tap Not now and this won't show again for it.");
+            return;
+        }
         if ("limit".equals(reason)) {
             Integer lim = pkg == null ? null : Prefs.getLimits(c).get(pkg);
             icon.setText("⏳");
@@ -262,6 +289,12 @@ public class BlockOverlay {
 
     /** First tap asks for confirmation; a second tap within 5 seconds opens the app. */
     private void emergencyTapped() {
+        if ("bank".equals(reason)) {
+            if (System.currentTimeMillis() < shownAt + 30_000L) return;
+            hide();
+            Bank.manualOff(svc);
+            return;
+        }
         String mode = Rules.mode(svc);
         if (mode == null || Rules.emergencyOn(svc) || !Rules.emAvailable(svc, mode)) return;
         long now = System.currentTimeMillis();

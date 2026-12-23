@@ -104,6 +104,10 @@ public class BlockerService extends AccessibilityService {
         handler.post(tick);
         // Back on after banking mode (or switched on by hand): banking mode is over.
         if (Bank.active(this)) Bank.resume(this);
+        Notifier.cancelBlockerOffReminder(this);
+        Prefs.putLong(this, "bank_manual_until", 0L);
+        // Look for banking and wallet apps on the phone.
+        new Thread(() -> Bank.detect(getApplicationContext())).start();
         Notifier.update(this, true);
     }
 
@@ -209,13 +213,17 @@ public class BlockerService extends AccessibilityService {
 
         // 0. Banking apps: step aside so they can run (they refuse while Accessibility is on).
         if (Bank.apps(this).contains(pkg)) {
-            Bank.openedDirectly(this, pkg);
+            if (Bank.canSwitch(this)) {
+                Bank.openedDirectly(this, pkg);
+            } else {
+                showBankHelp(pkg);
+            }
             return;
         }
 
         // 1. Protect Focus Guard itself while anything is locked.
         if (SETTINGS.contains(pkg) || INSTALLERS.contains(pkg)) {
-            if (Rules.guardOn(this) && guardHit(pkg)) block("guard", pkg, false);
+            if (Rules.guardOn(this) && !Bank.manualWindow(this) && guardHit(pkg)) block("guard", pkg, false);
             return;
         }
         if (ignored.contains(pkg)) return;
@@ -308,6 +316,19 @@ public class BlockerService extends AccessibilityService {
     }
 
     private BlockOverlay overlay;
+    private String bankHelpShownFor;
+    private long bankHelpShownAt;
+
+    /** No laptop permission: explain, and offer to switch the blocker off for banking. */
+    private void showBankHelp(String pkg) {
+        long now = SystemClock.uptimeMillis();
+        if (Prefs.getBool(this, "bank_help_off_" + pkg)) return;
+        if (pkg.equals(bankHelpShownFor) && now - bankHelpShownAt < 60_000L) return;
+        bankHelpShownFor = pkg;
+        bankHelpShownAt = now;
+        if (overlay == null) overlay = new BlockOverlay(this);
+        overlay.show("bank", pkg);
+    }
 
     @Override
     public void onInterrupt() {

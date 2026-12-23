@@ -120,6 +120,31 @@ public final class Notifier {
         }
     }
 
+    /** Shown after you switch the blocker off for banking without the laptop setup. */
+    public static void blockerOffReminder(Context c) {
+        NotificationManager nm = c.getSystemService(NotificationManager.class);
+        if (nm == null) return;
+        ensureChannel(nm);
+        Intent i = new Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        Notification n = builder(c)
+                .setContentTitle("Turn Focus Guard back on")
+                .setContentText("Nothing is blocked right now. Tap here after banking to switch it back on.")
+                .setOngoing(true)
+                .setContentIntent(PendingIntent.getActivity(c, 9, i,
+                        PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT))
+                .build();
+        try {
+            nm.notify(4, n);
+        } catch (SecurityException ignored) {
+        }
+    }
+
+    public static void cancelBlockerOffReminder(Context c) {
+        NotificationManager nm = c.getSystemService(NotificationManager.class);
+        if (nm != null) nm.cancel(4);
+    }
+
     private static String signature(Context c) {
         if (Bank.active(c)) return "bank" + Bank.activeApp(c);
         if (Rules.emergencyOn(c)) return "em" + Prefs.getLong(c, "em_until");
