@@ -40,16 +40,17 @@ import java.util.concurrent.ConcurrentHashMap;
 
 public class MainActivity extends Activity {
 
-    private static final int HOME = 0, DASH = 1, FOCUS = 2, SETTINGS = 3;
-    private static final String[] TAB_NAMES = {"Home", "Dashboard", "Focus", "Settings"};
-    private static final String[] TAB_ICONS = {"🏠", "📊", "🎯", "⚙️"};
+    private static final int HOME = 0, STUDY = 1, FOCUS = 2, DASH = 3, SETTINGS = 4, TABS = 5;
+    private static final String[] TAB_NAMES = {"Home", "Study", "Focus", "Usage", "Settings"};
+    private static final int[] TAB_ICONS = {R.drawable.i_house, R.drawable.i_book_open,
+            R.drawable.i_target, R.drawable.i_chart_column, R.drawable.i_settings};
     private static final int[] PRESETS = {15, 25, 45, 60};
     private static final String NOTIF_PERM = "android.permission.POST_NOTIFICATIONS";
 
     private final Handler handler = new Handler(Looper.getMainLooper());
-    private final ScrollView[] tabs = new ScrollView[4];
-    private final TextView[] navIcons = new TextView[4];
-    private final TextView[] navLabels = new TextView[4];
+    private final ScrollView[] tabs = new ScrollView[TABS];
+    private final ImageView[] navIcons = new ImageView[TABS];
+    private final TextView[] navLabels = new TextView[TABS];
     private int[] ringColors;
     private int tab;
     private int ticks;
@@ -66,15 +67,18 @@ public class MainActivity extends Activity {
     private LinearLayout weekCard;
     private LinearLayout homeNoAccess;
     private LinearLayout homeSummary;
-    private RingView homeRing;
-    private LinearLayout homeLegend;
+    private TextView homeTotal;
+    private LinearLayout homeBar;
+    private TextView homeLegend;
+    private LinearLayout homeHero;
+    private StudyPanel study;
     private TextView homeUnlocks;
     private LinearLayout homeRows;
 
     // Dashboard
     private LinearLayout dashNoAccess;
     private LinearLayout dashContent;
-    private final List<Button> metricChips = new ArrayList<>();
+    private Ui.Segments metricBar;
     private int metric;          // 0 screen time, 1 times opened, 2 unlocks
     private int dayIdx = 6;      // 6 = today
     private TextView dayLabel;
@@ -88,9 +92,9 @@ public class MainActivity extends Activity {
 
     // Focus
     private FocusDial dial;
-    private final List<Button> presetChips = new ArrayList<>();
-    private Button minusBtn;
-    private Button plusBtn;
+    private Ui.Segments presets;
+    private ImageView minusBtn;
+    private ImageView plusBtn;
     private Button startBtn;
     private TextView focusNote;
     private LinearLayout distractBox;
@@ -107,6 +111,8 @@ public class MainActivity extends Activity {
         public void run() {
             refreshFocus();
             refreshTop();
+            if (tab == HOME && StudyPanel.tickHero(MainActivity.this, homeHero)) refreshHomeRows();
+            if (tab == STUDY) study.tick();
             if (++ticks % 15 == 0) {
                 refreshHomeRows();
                 refreshSettings();
@@ -124,8 +130,8 @@ public class MainActivity extends Activity {
         Ui.applyTheme(this);
         super.onCreate(savedInstanceState);
         ringColors = new int[]{
-                Color.parseColor(Ui.dark ? "#7FC7B0" : "#1F3A33"), Color.parseColor("#F2C14E"),
-                Color.parseColor("#5E9C8A"), Color.parseColor("#D9825B"), Color.parseColor("#8C7AA9"),
+                Color.parseColor(Ui.ACCENT), Color.parseColor("#F2B93B"),
+                Color.parseColor(Ui.dark ? "#4E8FB8" : "#3F7FA6"), Color.parseColor("#D9825B"), Color.parseColor("#8C7AA9"),
                 Color.parseColor(Ui.dark ? "#5A6B65" : "#C9D6CF")
         };
         getWindow().setStatusBarColor(Color.parseColor(Ui.PAPER));
@@ -138,7 +144,7 @@ public class MainActivity extends Activity {
         root.setBackgroundColor(Color.parseColor(Ui.PAPER));
 
         accCard = Ui.card(this, Ui.WARN);
-        accCard.addView(Ui.text(this, "⚠️ The blocker is switched off", 15, Ui.INK, true));
+        accCard.addView(Ui.text(this, "The blocker is switched off", 15, Ui.INK, true));
         accCard.addView(Ui.text(this, "Nothing can be blocked until you allow Usage access and Display over "
                 + "other apps. Banking apps aren't affected by either.",
                 13, Ui.INK, false), Ui.top(this, 2));
@@ -151,7 +157,7 @@ public class MainActivity extends Activity {
 
         FrameLayout content = new FrameLayout(this);
         root.addView(content, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
-        for (int i = 0; i < 4; i++) {
+        for (int i = 0; i < TABS; i++) {
             ScrollView sv = new ScrollView(this);
             sv.setFillViewport(true);
             LinearLayout col = new LinearLayout(this);
@@ -162,13 +168,14 @@ public class MainActivity extends Activity {
             tabs[i] = sv;
         }
         buildHome(col(HOME));
+        study = new StudyPanel(this, col(STUDY));
         buildDashboard(col(DASH));
         buildFocus(col(FOCUS));
         buildSettings(col(SETTINGS));
 
         root.addView(buildNav());
         setContentView(root);
-        openTab(Prefs.sp(this).getInt("tab", HOME));
+        openTab(Prefs.sp(this).getInt("tab5", HOME));
         handleUpdateIntent(getIntent());
     }
 
@@ -180,17 +187,16 @@ public class MainActivity extends Activity {
         nav.setBackgroundColor(Color.parseColor(Ui.CARD));
         nav.setElevation(Ui.dp(this, 10));
         nav.setPadding(0, Ui.dp(this, 8), 0, Ui.dp(this, 10));
-        for (int i = 0; i < 4; i++) {
+        for (int i = 0; i < TABS; i++) {
             final int idx = i;
             LinearLayout item = new LinearLayout(this);
             item.setOrientation(LinearLayout.VERTICAL);
             item.setGravity(Gravity.CENTER);
-            navIcons[i] = Ui.text(this, TAB_ICONS[i], 19, Ui.INK, false);
-            navIcons[i].setGravity(Gravity.CENTER);
-            navIcons[i].setPadding(Ui.dp(this, 18), Ui.dp(this, 3), Ui.dp(this, 18), Ui.dp(this, 3));
+            navIcons[i] = Ui.icon(this, TAB_ICONS[i], Ui.MUTED);
+            navIcons[i].setPadding(Ui.dp(this, 17), Ui.dp(this, 4), Ui.dp(this, 17), Ui.dp(this, 4));
             navLabels[i] = Ui.text(this, TAB_NAMES[i], 12, Ui.MUTED, false);
             navLabels[i].setPadding(0, Ui.dp(this, 3), 0, 0);
-            item.addView(navIcons[i]);
+            item.addView(navIcons[i], new LinearLayout.LayoutParams(Ui.dp(this, 56), Ui.dp(this, 30)));
             item.addView(navLabels[i]);
             item.setOnClickListener(v -> openTab(idx));
             nav.addView(item, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
@@ -199,20 +205,23 @@ public class MainActivity extends Activity {
     }
 
     private void openTab(int i) {
-        tab = Math.max(0, Math.min(3, i));
-        Prefs.sp(this).edit().putInt("tab", tab).apply();
-        for (int k = 0; k < 4; k++) {
+        tab = Math.max(0, Math.min(TABS - 1, i));
+        Prefs.sp(this).edit().putInt("tab5", tab).apply();
+        for (int k = 0; k < TABS; k++) {
             boolean on = k == tab;
             tabs[k].setVisibility(on ? View.VISIBLE : View.GONE);
-            navIcons[k].setBackground(on ? Ui.round(this, Ui.dark ? "#3A4A3F" : "#F7E3A8", 16) : null);
-            navLabels[k].setTextColor(Color.parseColor(on ? Ui.INK : Ui.MUTED));
-            navLabels[k].setTypeface(Typeface.DEFAULT, on ? Typeface.BOLD : Typeface.NORMAL);
+            int color = Color.parseColor(on ? Ui.ACCENT : Ui.MUTED);
+            navIcons[k].setBackground(on ? Ui.round(this, Ui.TINT, 15) : null);
+            navIcons[k].setImageTintList(android.content.res.ColorStateList.valueOf(color));
+            navLabels[k].setTextColor(color);
         }
         if (tab == HOME || tab == DASH) loadUsage();
+        if (tab == HOME) refreshHomeRows();
+        if (tab == STUDY) study.refresh();
     }
 
     private TextView title(LinearLayout col, String text, String sub) {
-        col.addView(Ui.text(this, text, 30, Ui.INK, true));
+        col.addView(Ui.text(this, text, 26, Ui.INK, true));
         TextView s = Ui.text(this, sub, 14, Ui.MUTED, false);
         col.addView(s, Ui.top(this, 2));
         return s;
@@ -223,8 +232,9 @@ public class MainActivity extends Activity {
     // =====================================================================
 
     private void buildHome(LinearLayout col) {
-        title(col, "Focus Guard",
-                new SimpleDateFormat("EEEE, d MMMM", Locale.getDefault()).format(new Date()));
+        col.addView(Ui.text(this, new SimpleDateFormat("EEEE, d MMMM", Locale.getDefault()).format(new Date()),
+                14, Ui.MUTED, false));
+        col.addView(Ui.text(this, "Focus Guard", 26, Ui.INK, true));
 
         weekCard = Ui.card(this, Ui.WARN);
         weekCard.addView(Ui.text(this, "Your week has ended", 16, Ui.INK, true));
@@ -240,24 +250,31 @@ public class MainActivity extends Activity {
         weekCard.addView(wr, Ui.top(this, 12));
         col.addView(weekCard, Ui.top(this, 16));
 
+        homeHero = new LinearLayout(this);
+        homeHero.setOrientation(LinearLayout.VERTICAL);
+        col.addView(homeHero, Ui.top(this, 16));
+
         // Today's screen time
         homeNoAccess = usagePrompt();
-        col.addView(homeNoAccess, Ui.top(this, 16));
+        col.addView(homeNoAccess, Ui.top(this, 12));
 
         homeSummary = Ui.card(this, Ui.CARD);
-        homeSummary.setPadding(Ui.dp(this, 18), Ui.dp(this, 18), Ui.dp(this, 18), Ui.dp(this, 14));
-        homeRing = new RingView(this);
-        homeSummary.addView(homeRing);
-        homeLegend = new LinearLayout(this);
-        homeLegend.setOrientation(LinearLayout.VERTICAL);
-        homeSummary.addView(homeLegend, Ui.top(this, 12));
-        LinearLayout foot = Ui.row(this);
-        homeUnlocks = Ui.text(this, "", 14, Ui.MUTED, false);
-        foot.addView(homeUnlocks, Ui.weight(this, 1f, 0));
-        foot.addView(Ui.text(this, "Dashboard ›", 14, Ui.INK, true));
-        homeSummary.addView(foot, Ui.top(this, 12));
+        LinearLayout top = Ui.row(this);
+        LinearLayout total = new LinearLayout(this);
+        total.setOrientation(LinearLayout.VERTICAL);
+        total.addView(Ui.text(this, "Screen time today", 13, Ui.MUTED, false));
+        homeTotal = Ui.text(this, "–", 24, Ui.INK, true);
+        total.addView(homeTotal);
+        top.addView(total, Ui.weight(this, 1f, 0));
+        homeUnlocks = Ui.text(this, "", 13, Ui.MUTED, false);
+        top.addView(homeUnlocks);
+        homeSummary.addView(top);
+        homeBar = new LinearLayout(this);
+        homeSummary.addView(homeBar, Ui.top(this, 12));
+        homeLegend = Ui.text(this, "", 13, Ui.MUTED, false);
+        homeSummary.addView(homeLegend, Ui.top(this, 10));
         homeSummary.setOnClickListener(v -> openTab(DASH));
-        col.addView(homeSummary, Ui.top(this, 16));
+        col.addView(homeSummary, Ui.top(this, 12));
 
         homeRows = new LinearLayout(this);
         homeRows.setOrientation(LinearLayout.VERTICAL);
@@ -266,7 +283,7 @@ public class MainActivity extends Activity {
 
     private LinearLayout usagePrompt() {
         LinearLayout c = Ui.card(this, Ui.CARD);
-        c.addView(Ui.text(this, "📊 See your screen time", 17, Ui.INK, true));
+        c.addView(Ui.text(this, "See your screen time", 17, Ui.INK, true));
         c.addView(Ui.text(this, "Allow usage access so Focus Guard can show how long you spend on each app. "
                 + "On the next screen, find Focus Guard and turn it on.", 14, Ui.MUTED, false), Ui.top(this, 4));
         Button allow = Ui.button(this, "Allow usage access", false);
@@ -279,15 +296,10 @@ public class MainActivity extends Activity {
         homeRows.removeAllViews();
         boolean locked = Rules.planLocked(this);
 
-        // Study plan
-        homeRows.addView(Ui.section(this, "Study"), Ui.top(this, 22));
-        LinearLayout study = Ui.listCard(this);
-        study.addView(Ui.listRow(this, "📚", "Study plan", Study.summary(this),
-                v -> startActivity(new Intent(this, StudyActivity.class))));
-        homeRows.addView(study, Ui.top(this, 8));
+        StudyPanel.hero(this, homeHero, this::refreshHomeRows);
 
         // Ways to disconnect
-        homeRows.addView(Ui.section(this, "Ways to disconnect"), Ui.top(this, 22));
+        homeRows.addView(Ui.section(this, "Blocking"), Ui.top(this, 22));
         LinearLayout ways = Ui.listCard(this);
 
         Map<String, Integer> limits = Prefs.getLimits(this);
@@ -302,50 +314,42 @@ public class MainActivity extends Activity {
             timersSub = limits.size() + (limits.size() == 1 ? " app timer" : " app timers")
                     + (!locked ? " · paused" : up > 0 ? " · " + up + " used up today" : "") + (Rules.splitOn(this) ? " · 3 sessions" : "");
         }
-        ways.addView(Ui.listRow(this, "⏳", "App timers", timersSub, v -> openPlan("timers")));
+        ways.addView(Ui.listRow(this, R.drawable.i_hourglass, "App timers", timersSub, v -> openPlan("timers")));
         ways.addView(Ui.divider(this));
 
         String bedSub = !Prefs.sleepOn(this) ? "Off"
                 : Prefs.clock(this, Prefs.sleepStart(this)) + " – " + Prefs.clock(this, Prefs.sleepEnd(this))
                 + " · " + Prefs.days(Prefs.sleepDays(this)) + (!locked ? " · paused" : "");
         if (Rules.sleepNow(this)) bedSub = "On now · until " + Prefs.clock(this, Prefs.sleepEnd(this));
-        ways.addView(Ui.listRow(this, "🌙", "Bedtime mode", bedSub, v -> openPlan("bedtime")));
-        ways.addView(Ui.divider(this));
-
-        String focusSub = Rules.focusActive(this)
-                ? "On · " + Prefs.format(Rules.focusLeft(this)) + " left"
-                : Rules.blockedApps(this).size() + " distracting apps · tap to start";
-        ways.addView(Ui.listRow(this, "🎯", "Focus mode", focusSub, v -> openTab(FOCUS)));
+        ways.addView(Ui.listRow(this, R.drawable.i_moon, "Bedtime mode", bedSub, v -> openPlan("bedtime")));
         ways.addView(Ui.divider(this));
 
         String schSub = !Prefs.schedOn(this) ? "Off"
                 : Prefs.clock(this, Prefs.schedStart(this)) + " – " + Prefs.clock(this, Prefs.schedEnd(this))
                 + " · " + Prefs.days(Prefs.schedDays(this)) + (!locked ? " · paused" : "");
-        ways.addView(Ui.listRow(this, "🗓️", "Focus schedule", schSub, v -> openPlan("schedule")));
-        homeRows.addView(ways, Ui.top(this, 8));
+        ways.addView(Ui.listRow(this, R.drawable.i_calendar_clock, "Focus schedule", schSub, v -> openPlan("schedule")));
+        ways.addView(Ui.divider(this));
 
         // Weekly plan status
         String lockTxt = !Rules.hasPlan(this) ? "Set timers, bedtime and a schedule, then lock them for 7 days."
                 : locked ? "Locked until " + Prefs.dateTime(this, Prefs.getLong(this, "plan_lock"))
                 : "Week ended · choose to keep or change";
-        LinearLayout lockCard = Ui.listCard(this);
-        lockCard.addView(Ui.listRow(this, locked ? "🔒" : "🔓", "Weekly plan", lockTxt, v -> openPlan(null)));
-        homeRows.addView(lockCard, Ui.top(this, 12));
+        ways.addView(Ui.listRow(this, locked ? R.drawable.i_lock : R.drawable.i_lock_open, "Weekly plan", lockTxt, v -> openPlan(null)));
+        homeRows.addView(ways, Ui.top(this, 8));
 
         // Reduce interruptions
         homeRows.addView(Ui.section(this, "Reduce interruptions"), Ui.top(this, 22));
-        LinearLayout bankRow = Ui.listCard(this);
+        LinearLayout red = Ui.listCard(this);
         int nb = Bank.apps(this).size();
-        bankRow.addView(Ui.listRow(this, "🏦", "Banking apps",
+        red.addView(Ui.listRow(this, R.drawable.i_landmark, "Banking apps",
                 (nb == 0 ? "Never blocked" : nb + (nb == 1 ? " banking app" : " banking apps") + " · never blocked"),
                 v -> openTab(SETTINGS)));
-        homeRows.addView(bankRow, Ui.top(this, 8));
-        LinearLayout red = Ui.listCard(this);
-        red.addView(Ui.listRow(this, "🔔", "Manage notifications", "Choose which apps can notify you",
+        red.addView(Ui.divider(this));
+        red.addView(Ui.listRow(this, R.drawable.i_bell, "Manage notifications", "Choose which apps can notify you",
                 v -> openSystem("android.settings.ALL_APPS_NOTIFICATION_SETTINGS")));
         red.addView(Ui.divider(this));
         String dndSub = Dnd.wanted(this) ? "Turns on at bedtime" : "Silence your phone";
-        red.addView(Ui.listRow(this, "🔕", "Do Not Disturb", dndSub,
+        red.addView(Ui.listRow(this, R.drawable.i_bell_off, "Do Not Disturb", dndSub,
                 v -> openSystem("android.settings.ZEN_MODE_SETTINGS")));
         homeRows.addView(red, Ui.top(this, 8));
     }
@@ -441,20 +445,31 @@ public class MainActivity extends Activity {
         for (int i = top; i < sorted.size(); i++) other += sorted.get(i).getValue();
         long[] vals = new long[top + (other > 0 ? 1 : 0)];
         int[] cols = new int[vals.length];
-        homeLegend.removeAllViews();
-        for (int i = 0; i < top; i++) {
-            vals[i] = sorted.get(i).getValue();
-            cols[i] = ringColors[i];
-            homeLegend.addView(legendRow(cols[i], name(sorted.get(i).getKey()), Prefs.duration(vals[i])),
-                    Ui.top(this, 4));
+        homeBar.removeAllViews();
+        android.text.SpannableStringBuilder key = new android.text.SpannableStringBuilder();
+        for (int i = 0; i < vals.length; i++) {
+            vals[i] = i < top ? sorted.get(i).getValue() : other;
+            cols[i] = ringColors[i < top ? i : 5];
+            GradientDrawable g = new GradientDrawable();
+            g.setColor(cols[i]);
+            g.setCornerRadius(Ui.dp(this, 5));
+            View part = new View(this);
+            part.setBackground(g);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, Ui.dp(this, 10),
+                    Math.max(0.03f, vals[i] / (float) Math.max(1L, d.total)));
+            if (i > 0) lp.setMarginStart(Ui.dp(this, 3));
+            homeBar.addView(part, lp);
+            int from = key.length();
+            key.append("●");
+            key.setSpan(new android.text.style.ForegroundColorSpan(cols[i]), from, from + 1,
+                    android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            // Non-breaking spaces keep each app and its time together on one line.
+            String item = " " + (i < top ? name(sorted.get(i).getKey()) : "Other") + " " + Prefs.duration(vals[i]);
+            key.append(item.replace(' ', '\u00A0')).append("   ");
         }
-        if (other > 0) {
-            vals[top] = other;
-            cols[top] = ringColors[5];
-            homeLegend.addView(legendRow(cols[top], "Other apps", Prefs.duration(other)), Ui.top(this, 4));
-        }
-        homeRing.setData(vals, cols, Prefs.duration(d.total), "Today");
-        homeUnlocks.setText(d.unlocks < 0 ? "" : "🔓 " + d.unlocks + " unlocks today");
+        homeLegend.setText(key);
+        homeTotal.setText(Prefs.duration(d.total));
+        homeUnlocks.setText(d.unlocks < 0 ? "" : d.unlocks + " unlocks");
     }
 
     // =====================================================================
@@ -462,7 +477,7 @@ public class MainActivity extends Activity {
     // =====================================================================
 
     private void buildDashboard(LinearLayout col) {
-        title(col, "Dashboard", "How you've used your phone this week.");
+        title(col, "Usage", "How you've used your phone this week.");
 
         dashNoAccess = usagePrompt();
         col.addView(dashNoAccess, Ui.top(this, 16));
@@ -472,19 +487,12 @@ public class MainActivity extends Activity {
         col.addView(dashContent, Ui.top(this, 0));
 
         // What to show
-        LinearLayout metrics = Ui.row(this);
-        String[] mNames = {"Screen time", "Times opened", "Unlocks"};
-        for (int i = 0; i < 3; i++) {
-            final int m = i;
-            Button b = Ui.chip(this, mNames[i]);
-            b.setOnClickListener(v -> {
-                metric = m;
-                showDay();
-            });
-            metrics.addView(b, Ui.weight(this, 1f, i == 0 ? 0 : 6));
-            metricChips.add(b);
-        }
-        dashContent.addView(metrics, Ui.top(this, 16));
+        metricBar = new Ui.Segments(this, new String[]{"Screen time", "Opened", "Unlocks"}, m -> {
+            metric = m;
+            showDay();
+        });
+        metricBar.setBackground(Ui.round(this, Ui.CARD, 14));
+        dashContent.addView(metricBar, Ui.top(this, 16));
 
         // Day switcher
         LinearLayout dayRow = Ui.row(this);
@@ -548,7 +556,7 @@ public class MainActivity extends Activity {
     }
 
     private void showDay() {
-        for (int i = 0; i < metricChips.size(); i++) Ui.setChip(this, metricChips.get(i), i == metric);
+        metricBar.select(metric);
         if (week == null) return;
         final UsageData.Day d = week[dayIdx];
         String dayName = dayIdx == 6 ? "Today" : dayIdx == 5 ? "Yesterday"
@@ -647,9 +655,9 @@ public class MainActivity extends Activity {
         top.addView(Ui.text(this, name(pkg), 16, Ui.INK, false), Ui.weight(this, 1f, 0));
         top.addView(Ui.text(this, fmt(value), 14, Ui.MUTED, false));
         mid.addView(top);
-        mid.addView(progressBar(value / (float) max, "#5E9C8A"), Ui.top(this, 6));
+        mid.addView(progressBar(value / (float) max, Ui.ACCENT), Ui.top(this, 6));
         if (limit != null) {
-            mid.addView(Ui.text(this, "⏳ Timer: " + limit + " min a day", 12, Ui.MUTED, false), Ui.top(this, 4));
+            mid.addView(Ui.text(this, "Timer: " + limit + " min a day", 12, Ui.MUTED, false), Ui.top(this, 4));
         }
         row.addView(mid, Ui.weight(this, 1f, 12));
         row.setOnClickListener(v -> startActivity(new Intent(this, AppDetailActivity.class).putExtra("pkg", pkg)));
@@ -672,7 +680,7 @@ public class MainActivity extends Activity {
     // =====================================================================
 
     private void buildFocus(LinearLayout col) {
-        title(col, "Focus mode", "Pause your distracting apps while you study.");
+        title(col, "Focus", "Pause distracting apps while you study");
 
         LinearLayout card = Ui.card(this, Ui.CARD);
         card.setPadding(Ui.dp(this, 18), Ui.dp(this, 22), Ui.dp(this, 18), Ui.dp(this, 18));
@@ -681,21 +689,16 @@ public class MainActivity extends Activity {
         card.addView(dial);
 
         LinearLayout adjust = Ui.row(this);
-        minusBtn = roundBtn("−");
+        minusBtn = Ui.iconButton(this, R.drawable.i_minus, "5 minutes less", Ui.TINT, Ui.ACCENT, 13);
         minusBtn.setOnClickListener(v -> setMinutes(Prefs.getMinutes(this) - 5));
-        plusBtn = roundBtn("+");
+        plusBtn = Ui.iconButton(this, R.drawable.i_plus, "5 minutes more", Ui.TINT, Ui.ACCENT, 13);
         plusBtn.setOnClickListener(v -> setMinutes(Prefs.getMinutes(this) + 5));
-        adjust.addView(minusBtn, new LinearLayout.LayoutParams(Ui.dp(this, 44), Ui.dp(this, 44)));
-        for (int i = 0; i < PRESETS.length; i++) {
-            final int p = PRESETS[i];
-            Button b = Ui.chip(this, String.valueOf(p));
-            b.setOnClickListener(v -> setMinutes(p));
-            adjust.addView(b, Ui.weight(this, 1f, 6));
-            presetChips.add(b);
-        }
-        LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(Ui.dp(this, 44), Ui.dp(this, 44));
-        plp.setMarginStart(Ui.dp(this, 6));
-        adjust.addView(plusBtn, plp);
+        String[] names = new String[PRESETS.length];
+        for (int i = 0; i < names.length; i++) names[i] = String.valueOf(PRESETS[i]);
+        presets = new Ui.Segments(this, names, i -> setMinutes(PRESETS[i]));
+        adjust.addView(minusBtn, Ui.square(this, 46, 0));
+        adjust.addView(presets, Ui.weight(this, 1f, 8));
+        adjust.addView(plusBtn, Ui.square(this, 46, 8));
         card.addView(adjust, Ui.top(this, 18));
 
         startBtn = Ui.button(this, "Start focus", true);
@@ -718,8 +721,8 @@ public class MainActivity extends Activity {
         // Options
         col.addView(Ui.section(this, "Options"), Ui.top(this, 22));
         LinearLayout opts = Ui.listCard(this);
-        LinearLayout grayRow = Ui.listRow(this, "◐", "Grayscale distracting apps",
-                "If you open one during focus, the screen turns gray", null);
+        LinearLayout grayRow = Ui.listRow(this, R.drawable.i_contrast, "Grayscale distracting apps",
+                "The screen turns gray if you open one", null);
         grayFocus = new Switch(this);
         grayFocus.setChecked(Gray.focusWanted(this));
         grayFocus.setOnCheckedChangeListener((b, on) -> {
@@ -744,14 +747,6 @@ public class MainActivity extends Activity {
                         + "• Home screen: long-press the Focus Guard icon.",
                 13, Ui.MUTED, false), Ui.top(this, 6));
         col.addView(tips, Ui.top(this, 12));
-    }
-
-    private Button roundBtn(String s) {
-        Button b = Ui.chip(this, s);
-        b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22);
-        b.setPadding(0, 0, 0, 0);
-        b.setBackground(Ui.round(this, Ui.PAPER, 22));
-        return b;
     }
 
     private void setMinutes(int m) {
@@ -802,7 +797,7 @@ public class MainActivity extends Activity {
                     "until " + android.text.format.DateFormat.getTimeFormat(this)
                             .format(new Date(Rules.focusEndsAt(this))));
         } else {
-            dial.setState(1f, false, mins >= 60 && mins % 60 == 0 ? (mins / 60) + " h" : mins + " min",
+            dial.setState(Math.min(1f, mins / 60f), false, mins >= 60 && mins % 60 == 0 ? (mins / 60) + " h" : mins + " min",
                     "tap to type a time");
         }
         startBtn.setText(on ? "Focus is on" : "Start focus");
@@ -810,16 +805,16 @@ public class MainActivity extends Activity {
         Ui.enable(minusBtn, !on);
         Ui.enable(plusBtn, !on);
         Ui.enable(grayFocus, !on);
-        for (int i = 0; i < presetChips.size(); i++) {
-            Ui.setChip(this, presetChips.get(i), mins == PRESETS[i]);
-            Ui.enable(presetChips.get(i), !on);
-        }
+        int chosen = -1;
+        for (int i = 0; i < PRESETS.length; i++) if (mins == PRESETS[i]) chosen = i;
+        presets.select(chosen);
+        Ui.enable(presets, !on);
         if (on) {
             focusNote.setText(Rules.scheduleNow(this) && !Rules.focusOn(this)
                     ? "Your focus schedule is running. 2 emergency minutes every 20 minutes."
                     : "Distracting apps and settings are locked. 2 emergency minutes every 20 minutes.");
         } else if (Rules.sleepNow(this)) {
-            focusNote.setText("🌙 Bedtime is on until " + Prefs.clock(this, Prefs.sleepEnd(this)) + ".");
+            focusNote.setText("Bedtime is on until " + Prefs.clock(this, Prefs.sleepEnd(this)) + ".");
         } else {
             focusNote.setText("Once started, focus can't be stopped until the time is up.");
         }
@@ -833,7 +828,7 @@ public class MainActivity extends Activity {
         head.addView(Ui.text(this, apps.size() + (apps.size() == 1 ? " distracting app" : " distracting apps"),
                 16, Ui.INK, true),
                 Ui.weight(this, 1f, 0));
-        head.addView(Ui.text(this, "Edit ›", 14, Ui.INK, true));
+        head.addView(Ui.text(this, "Edit", 14, Ui.ACCENT, true));
         distractBox.addView(head);
         if (apps.isEmpty()) {
             distractBox.addView(Ui.text(this, "Choose the apps that distract you. Add your browser to block websites too.", 13,
@@ -865,7 +860,7 @@ public class MainActivity extends Activity {
         String schSub = !Prefs.schedOn(this) ? "Off · turn focus on automatically"
                 : Prefs.clock(this, Prefs.schedStart(this)) + " – " + Prefs.clock(this, Prefs.schedEnd(this))
                 + " · " + Prefs.days(Prefs.schedDays(this));
-        focusRows.addView(Ui.listRow(this, "🗓️", "Focus schedule", schSub, v -> openPlan("schedule")));
+        focusRows.addView(Ui.listRow(this, R.drawable.i_calendar_clock, "Focus schedule", schSub, v -> openPlan("schedule")));
     }
 
     private void confirmStart() {
@@ -901,18 +896,11 @@ public class MainActivity extends Activity {
 
         settingsBody.addView(Ui.section(this, "Appearance"), Ui.top(this, 20));
         LinearLayout look = Ui.card(this, Ui.CARD);
-        LinearLayout themeRow = Ui.row(this);
-        String[] names = {"Phone setting", "Light", "Dark"};
-        for (int i = 0; i < 3; i++) {
-            final int choice = i;
-            Button b = Ui.chip(this, names[i]);
-            Ui.setChip(this, b, Ui.themeChoice(this) == i);
-            b.setOnClickListener(v -> {
-                Prefs.sp(this).edit().putInt("theme", choice).commit();
-                recreate();
-            });
-            themeRow.addView(b, Ui.weight(this, 1f, i == 0 ? 0 : 6));
-        }
+        Ui.Segments themeRow = new Ui.Segments(this, new String[]{"Phone setting", "Light", "Dark"}, choice -> {
+            Prefs.sp(this).edit().putInt("theme", choice).commit();
+            recreate();
+        });
+        themeRow.select(Ui.themeChoice(this));
         look.addView(themeRow);
         settingsBody.addView(look, Ui.top(this, 8));
 
@@ -972,7 +960,7 @@ public class MainActivity extends Activity {
 
         settingsBody.addView(Ui.section(this, "App"), Ui.top(this, 22));
         LinearLayout app = Ui.listCard(this);
-        app.addView(Ui.listRow(this, "⬇️", "Check for updates",
+        app.addView(Ui.listRow(this, R.drawable.i_download, "Check for updates",
                 "Installed: build " + Updater.installedBuild(this), v -> Updater.check(this)));
         settingsBody.addView(app, Ui.top(this, 8));
     }
@@ -1010,7 +998,7 @@ public class MainActivity extends Activity {
         card.addView(info);
         for (String pkg : Bank.apps(this)) {
             card.addView(Ui.divider(this));
-            LinearLayout row = Ui.listRow(this, "🏦", Apps.label(this, pkg),
+            LinearLayout row = Ui.listRow(this, R.drawable.i_landmark, Apps.label(this, pkg),
                     Bank.foundAutomatically(this, pkg) ? "Found automatically" : "Added by you", null);
             Button del = Ui.chip(this, "✕");
             del.setOnClickListener(v -> {
@@ -1021,7 +1009,7 @@ public class MainActivity extends Activity {
             card.addView(row);
         }
         card.addView(Ui.divider(this));
-        card.addView(Ui.listRow(this, "➕", "Add a banking app", null, v -> pickBankApp()));
+        card.addView(Ui.listRow(this, R.drawable.i_plus, "Add a banking app", null, v -> pickBankApp()));
         settingsBody.addView(card, Ui.top(this, 8));
     }
 
@@ -1083,7 +1071,7 @@ public class MainActivity extends Activity {
     }
 
     private void permRow(LinearLayout card, String title, String desc, boolean ok, Runnable action) {
-        LinearLayout row = Ui.listRow(this, ok ? "✅" : "⚪", title, desc, null);
+        LinearLayout row = Ui.listRow(this, ok ? R.drawable.i_check : R.drawable.i_circle, title, desc, null);
         if (!ok && action != null) {
             Button b = Ui.chip(this, "Allow");
             Ui.setChip(this, b, true);
@@ -1138,8 +1126,10 @@ public class MainActivity extends Activity {
             requestPermissions(new String[]{NOTIF_PERM}, 7);
         }
         Notifier.update(this, true);
+        Study.checkReminders(this);
         refreshTop();
         refreshHomeRows();
+        study.refresh();
         refreshFocus();
         refreshFocusLists();
         refreshSettings();

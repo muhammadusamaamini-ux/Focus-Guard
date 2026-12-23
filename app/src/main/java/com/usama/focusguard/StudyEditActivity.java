@@ -10,6 +10,7 @@ import android.util.TypedValue;
 import android.view.View;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.Switch;
 import android.widget.TextView;
@@ -20,23 +21,20 @@ import java.util.List;
 public class StudyEditActivity extends Activity {
 
     private static final String[] TYPES = {StudyTask.APP, StudyTask.LINK, StudyTask.VIDEO};
-    private static final String[] TYPE_NAMES = {"App", "Website", "YouTube"};
 
     private StudyTask task;
     private boolean isNew;
-    private final Button[] typeChips = new Button[3];
     private EditText name;
-    private Button appBtn;
-    private EditText link;
-    private TextView openNote;
-    private EditText minutes;
-    private EditText extra;
+    private Ui.Segments types;
+    private LinearLayout openBox;
+    private Ui.Stepper minutes;
+    private Ui.Stepper extra;
     private Switch remind;
-    private Button fixedChip;
-    private Button wakeChip;
-    private Button timeBtn;
-    private EditText wakeMin;
-    private TextView wakeLabel;
+    private LinearLayout remindBox;
+    private Ui.Segments modes;
+    private LinearLayout timeRow;
+    private TextView timeText;
+    private Ui.Stepper wakeMin;
     private DayPicker days;
     private Switch block;
 
@@ -59,133 +57,133 @@ public class StudyEditActivity extends Activity {
         }
 
         LinearLayout col = Ui.page(this);
-        col.addView(Ui.text(this, isNew ? "New study task" : task.name, 26, Ui.INK, true));
-
-        LinearLayout what = Ui.card(this, Ui.CARD);
-        what.addView(Ui.text(this, "Name", 14, Ui.MUTED, false));
-        name = input(task.name, InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
-        what.addView(name, Ui.top(this, 4));
-        what.addView(Ui.text(this, "What should open?", 14, Ui.MUTED, false), Ui.top(this, 14));
-        LinearLayout types = Ui.row(this);
-        for (int i = 0; i < 3; i++) {
-            final String t = TYPES[i];
-            typeChips[i] = Ui.chip(this, TYPE_NAMES[i]);
-            typeChips[i].setOnClickListener(v -> {
-                task.type = t;
-                refresh();
-            });
-            types.addView(typeChips[i], Ui.weight(this, 1f, i == 0 ? 0 : 6));
+        LinearLayout head = Ui.row(this);
+        ImageView back = Ui.iconButton(this, R.drawable.i_arrow_left, "Back", Ui.PAPER, Ui.INK, 22);
+        back.setOnClickListener(v -> finish());
+        head.addView(back, Ui.square(this, 46, 0));
+        head.addView(Ui.text(this, isNew ? "New task" : task.name, 22, Ui.INK, true), Ui.weight(this, 1f, 4));
+        if (!isNew) {
+            ImageView del = Ui.iconButton(this, R.drawable.i_trash_2, "Delete this task", Ui.PAPER, Ui.RED, 22);
+            del.setOnClickListener(v -> confirmDelete());
+            head.addView(del, Ui.square(this, 46, 4));
         }
-        what.addView(types, Ui.top(this, 6));
-        appBtn = Ui.button(this, "", false);
-        appBtn.setOnClickListener(v -> pickApp());
-        what.addView(appBtn, Ui.top(this, 10));
-        link = input(task.link, InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
-        link.setHint("Paste the link here");
-        link.setHintTextColor(Color.parseColor(Ui.MUTED));
-        what.addView(link, Ui.top(this, 10));
-        openNote = Ui.text(this, "", 13, Ui.MUTED, false);
-        what.addView(openNote, Ui.top(this, 6));
-        col.addView(what, Ui.top(this, 14));
+        col.addView(head);
 
+        col.addView(Ui.section(this, "Name"), Ui.top(this, 12));
+        name = new EditText(this);
+        name.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        name.setText(task.name);
+        name.setHint("For example, Arabic");
+        name.setHintTextColor(Color.parseColor(Ui.MUTED));
+        Ui.styleInput(this, name);
+        name.setBackground(Ui.round(this, Ui.CARD, 16));
+        col.addView(name, Ui.top(this, 8));
+
+        col.addView(Ui.section(this, "Opens"), Ui.top(this, 20));
+        LinearLayout what = Ui.card(this, Ui.CARD);
+        types = new Ui.Segments(this, new String[]{"App", "Website", "YouTube"}, k -> {
+            if (!task.type.equals(TYPES[k])) task.link = "";
+            task.type = TYPES[k];
+            refresh();
+        });
+        what.addView(types);
+        openBox = new LinearLayout(this);
+        openBox.setOrientation(LinearLayout.VERTICAL);
+        what.addView(openBox, Ui.top(this, 8));
+        col.addView(what, Ui.top(this, 8));
+
+        col.addView(Ui.section(this, "Time"), Ui.top(this, 20));
         LinearLayout time = Ui.card(this, Ui.CARD);
-        time.addView(Ui.text(this, "Study time (minutes)", 14, Ui.MUTED, false));
-        minutes = input(String.valueOf(task.minutes), InputType.TYPE_CLASS_NUMBER);
-        time.addView(minutes, Ui.top(this, 4));
-        time.addView(Ui.text(this, "Extra time allowed (minutes)", 14, Ui.MUTED, false), Ui.top(this, 14));
-        extra = input(String.valueOf(task.extra), InputType.TYPE_CLASS_NUMBER);
-        time.addView(extra, Ui.top(this, 4));
-        time.addView(Ui.text(this, "When the time is over you can add 2 minutes at a time, up to this much. A "
-                + "YouTube video that can finish within it plays to its end.", 13, Ui.MUTED, false), Ui.top(this, 6));
-        col.addView(time, Ui.top(this, 12));
+        minutes = new Ui.Stepper(this, "Study time", task.minutes, 1, 600, 5, v -> Prefs.duration(v * Rules.MIN));
+        time.addView(minutes);
+        extra = new Ui.Stepper(this, "Extra time allowed", task.extra, 0, 60, 1, v -> v == 0 ? "None" : v + " min");
+        time.addView(extra, Ui.top(this, 12));
+        time.addView(Ui.text(this, "When time is over, you can add 2 minutes at a time up to this much.", 13,
+                Ui.MUTED, false), Ui.top(this, 10));
+        col.addView(time, Ui.top(this, 8));
 
+        col.addView(Ui.section(this, "Reminder"), Ui.top(this, 20));
         LinearLayout when = Ui.card(this, Ui.CARD);
         remind = toggle("Remind me", task.remind);
         remind.setOnCheckedChangeListener((b, on) -> refresh());
         when.addView(remind);
-        LinearLayout modes = Ui.row(this);
-        fixedChip = Ui.chip(this, "At a set time");
-        fixedChip.setOnClickListener(v -> setMode(false));
-        wakeChip = Ui.chip(this, "After waking");
-        wakeChip.setOnClickListener(v -> setMode(true));
-        modes.addView(fixedChip, Ui.weight(this, 1f, 0));
-        modes.addView(wakeChip, Ui.weight(this, 1f, 6));
-        when.addView(modes, Ui.top(this, 10));
-        timeBtn = Ui.button(this, "", false);
-        timeBtn.setOnClickListener(v -> pickTime());
-        when.addView(timeBtn, Ui.top(this, 10));
-        wakeLabel = Ui.text(this, "Minutes after you tap \"I'm awake\"", 14, Ui.MUTED, false);
-        when.addView(wakeLabel, Ui.top(this, 12));
-        wakeMin = input(String.valueOf(task.afterWake && task.at >= 0 ? task.at : 30), InputType.TYPE_CLASS_NUMBER);
-        when.addView(wakeMin, Ui.top(this, 4));
+        remindBox = new LinearLayout(this);
+        remindBox.setOrientation(LinearLayout.VERTICAL);
+        modes = new Ui.Segments(this, new String[]{"Set time", "After waking"}, k -> setMode(k == 1));
+        remindBox.addView(modes);
+        timeRow = Ui.row(this);
+        timeRow.setMinimumHeight(Ui.dp(this, 48));
+        timeRow.addView(Ui.text(this, "Time", 15, Ui.INK, false), Ui.weight(this, 1f, 0));
+        timeText = Ui.text(this, "", 15, Ui.ACCENT, true);
+        timeRow.addView(timeText);
+        Ui.tappable(timeRow, v -> pickTime());
+        remindBox.addView(timeRow, Ui.top(this, 10));
+        wakeMin = new Ui.Stepper(this, "Wait after waking", task.afterWake && task.at >= 0 ? task.at : 30,
+                0, 1200, 15, v -> v == 0 ? "None" : Prefs.duration(v * Rules.MIN));
+        remindBox.addView(wakeMin, Ui.top(this, 12));
         days = new DayPicker(this, task.days);
-        when.addView(days, Ui.top(this, 12));
-        col.addView(when, Ui.top(this, 12));
+        remindBox.addView(days, Ui.top(this, 14));
+        when.addView(remindBox, Ui.top(this, 14));
+        col.addView(when, Ui.top(this, 8));
 
         LinearLayout more = Ui.card(this, Ui.CARD);
         block = toggle("Block distracting apps too", task.block);
         more.addView(block);
-        more.addView(Ui.text(this, "Starts focus mode for the same minutes. Focus can't be stopped early. If this "
-                + "task opens a website, your browser must not be on the distracting list.", 13, Ui.MUTED, false),
-                Ui.top(this, 4));
+        more.addView(Ui.text(this, "Starts focus for the same time, and it can't be stopped early. For a website, "
+                + "keep your browser off the distracting list.", 13, Ui.MUTED, false), Ui.top(this, 6));
         col.addView(more, Ui.top(this, 12));
 
         Button save = Ui.button(this, "Save", true);
         save.setOnClickListener(v -> save());
-        col.addView(save, Ui.top(this, 18));
-        if (!isNew) {
-            Button del = Ui.button(this, "Delete this task", false);
-            del.setOnClickListener(v -> new AlertDialog.Builder(this)
-                    .setTitle("Delete " + task.name + "?")
-                    .setMessage("Its reminder and saved video position are removed.")
-                    .setPositiveButton("Delete", (d, w) -> {
-                        Study.remove(this, task.id);
-                        finish();
-                    })
-                    .setNegativeButton("Cancel", null)
-                    .show());
-            col.addView(del, Ui.top(this, 12));
-        }
+        col.addView(save, Ui.top(this, 20));
         refresh();
     }
 
-    private EditText input(String value, int type) {
-        EditText e = new EditText(this);
-        e.setInputType(type);
-        e.setText(value);
-        Ui.styleInput(this, e);
-        return e;
+    private void confirmDelete() {
+        new AlertDialog.Builder(this)
+                .setTitle("Delete " + task.name + "?")
+                .setMessage("Its reminder and saved video position are removed.")
+                .setPositiveButton("Delete", (d, w) -> {
+                    Study.remove(this, task.id);
+                    finish();
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
     }
 
     private Switch toggle(String label, boolean on) {
         Switch s = new Switch(this);
         s.setText(label);
-        s.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        s.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
         s.setTextColor(Color.parseColor(Ui.INK));
         s.setChecked(on);
         return s;
     }
 
     private void refresh() {
-        for (int i = 0; i < 3; i++) Ui.setChip(this, typeChips[i], TYPES[i].equals(task.type));
-        boolean app = StudyTask.APP.equals(task.type);
-        show(appBtn, app);
-        show(link, !app);
-        appBtn.setText(task.pkg.isEmpty() ? "Choose the app" : Apps.label(this, task.pkg) + " · change");
-        openNote.setText(app ? "The app opens from its start. Whether it returns to your last page depends on that app."
-                : StudyTask.VIDEO.equals(task.type)
-                ? "A playlist or a single video. It plays inside Focus Guard and continues from where you stopped."
-                : "Opens in your browser. The website keeps your course progress.");
-        boolean on = remind.isChecked();
-        show(fixedChip, on);
-        show(wakeChip, on);
-        show(timeBtn, on && !task.afterWake);
-        show(wakeLabel, on && task.afterWake);
-        show(wakeMin, on && task.afterWake);
-        show(days, on);
-        Ui.setChip(this, fixedChip, !task.afterWake);
-        Ui.setChip(this, wakeChip, task.afterWake);
-        timeBtn.setText(task.at < 0 || task.afterWake ? "Choose the time" : Prefs.clock(this, task.at));
+        int k = StudyTask.APP.equals(task.type) ? 0 : StudyTask.LINK.equals(task.type) ? 1 : 2;
+        types.select(k);
+        openBox.removeAllViews();
+        boolean set = k == 0 ? !task.pkg.isEmpty() : !task.link.isEmpty();
+        String title = !set ? new String[]{"Choose the app", "Add the link", "Add a playlist or video"}[k]
+                : k == 0 ? Apps.label(this, task.pkg) : k == 1 ? Prefs.cleanDomain(task.link)
+                : StudyLogic.youtube(task.link) != null && !StudyLogic.youtube(task.link)[0].isEmpty()
+                ? "YouTube playlist" : "YouTube video";
+        String sub = new String[]{"Tap to choose from your apps", "Opens in your browser",
+                "Continues where you stopped"}[k];
+        int icon = new int[]{R.drawable.i_smartphone, R.drawable.i_globe, R.drawable.i_list_video}[k];
+        LinearLayout row = Ui.listRow(this, icon, title, sub, v -> {
+            if (StudyTask.APP.equals(task.type)) pickApp();
+            else askLink();
+        });
+        row.setPadding(0, Ui.dp(this, 8), 0, Ui.dp(this, 4));
+        openBox.addView(row);
+
+        show(remindBox, remind.isChecked());
+        modes.select(task.afterWake ? 1 : 0);
+        show(timeRow, !task.afterWake);
+        show(wakeMin, task.afterWake);
+        timeText.setText(task.at < 0 || task.afterWake ? "Choose" : Prefs.clock(this, task.at));
     }
 
     private void show(View v, boolean on) { v.setVisibility(on ? View.VISIBLE : View.GONE); }
@@ -195,6 +193,37 @@ public class StudyEditActivity extends Activity {
         task.afterWake = afterWake;
         task.at = -1;
         refresh();
+    }
+
+    private void askLink() {
+        final boolean yt = StudyTask.VIDEO.equals(task.type);
+        EditText input = new EditText(this);
+        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
+        input.setText(task.link);
+        input.setHint("Paste the link here");
+        input.setHintTextColor(Color.parseColor(Ui.MUTED));
+        Ui.styleInput(this, input);
+        LinearLayout wrap = new LinearLayout(this);
+        wrap.setPadding(Ui.dp(this, 20), Ui.dp(this, 12), Ui.dp(this, 20), 0);
+        wrap.addView(input, Ui.top(this, 0));
+        new AlertDialog.Builder(this)
+                .setTitle(yt ? "YouTube playlist or video" : "Website link")
+                .setView(wrap)
+                .setPositiveButton("OK", (d, w) -> {
+                    String typed = input.getText().toString().trim();
+                    if (!typed.isEmpty() && !typed.contains("://")) typed = "https://" + typed;
+                    String url = StudyLogic.firstUrl(typed);
+                    if (!typed.isEmpty() && (url.isEmpty() || yt && StudyLogic.youtube(url) == null)) {
+                        Rules.toast(this, yt ? "That isn't a YouTube playlist or video link that can be used here."
+                                : "That link doesn't look right.");
+                        return;
+                    }
+                    task.link = url;
+                    refresh();
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
+        input.requestFocus();
     }
 
     private void pickTime() {
@@ -225,44 +254,17 @@ public class StudyEditActivity extends Activity {
         }).start();
     }
 
-    private static int number(EditText e) {
-        try {
-            return Integer.parseInt(e.getText().toString().trim());
-        } catch (NumberFormatException ex) {
-            return -1;
-        }
-    }
-
     private void save() {
         String n = name.getText().toString().trim();
-        int m = number(minutes);
-        int x = number(extra);
         if (n.isEmpty()) {
             Rules.toast(this, "Give the task a name.");
             return;
         }
-        if (m < 1 || m > 600 || x < 0 || x > 60) {
-            Rules.toast(this, "Study time must be 1 to 600 minutes, and extra time 0 to 60.");
-            return;
-        }
-        if (!StudyTask.APP.equals(task.type)) {
-            String typed = link.getText().toString().trim();
-            if (!typed.isEmpty() && !typed.contains("://")) typed = "https://" + typed;
-            String url = StudyLogic.firstUrl(typed);
-            if (!typed.isEmpty() && (url.isEmpty()
-                    || StudyTask.VIDEO.equals(task.type) && StudyLogic.youtube(url) == null)) {
-                Rules.toast(this, StudyTask.VIDEO.equals(task.type)
-                        ? "That isn't a YouTube playlist or video link that can be used here."
-                        : "That link doesn't look right.");
-                return;
-            }
-            task.link = url;
-        }
         task.remind = remind.isChecked();
         if (task.remind) {
-            if (task.afterWake) task.at = number(wakeMin);
-            if (task.at < 0 || task.afterWake && task.at > 1200) {
-                Rules.toast(this, "Choose when to be reminded.");
+            if (task.afterWake) task.at = wakeMin.get();
+            if (task.at < 0) {
+                Rules.toast(this, "Choose the reminder time, or turn the reminder off.");
                 return;
             }
             if (days.getDays() == 0) {
@@ -271,8 +273,8 @@ public class StudyEditActivity extends Activity {
             }
         }
         task.name = n;
-        task.minutes = m;
-        task.extra = x;
+        task.minutes = minutes.get();
+        task.extra = extra.get();
         task.days = days.getDays();
         task.block = block.isChecked();
         Study.put(this, task);

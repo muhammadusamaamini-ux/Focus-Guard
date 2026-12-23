@@ -38,11 +38,13 @@ final class StudyOverlay {
             if (e.getAction() == KeyEvent.ACTION_UP) hide();
             return true;
         });
-        add(box, Ui.text(c, "⏰", 56, Ui.GOLD, false), 0);
+        LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(Ui.dp(c, 64), Ui.dp(c, 64));
+        ilp.gravity = Gravity.CENTER_HORIZONTAL;
+        box.addView(Ui.icon(c, R.drawable.i_alarm_clock, Ui.GOLD), ilp);
         add(box, Ui.text(c, "Your time is over", 28, Ui.LIGHT, true), 12);
         add(box, Ui.text(c, t.name + ": well done.", 17, Ui.SOFT, false), 10);
 
-        Button finish = Ui.button(c, "Finish", true);
+        Button finish = Ui.goldButton(c, "Finish");
         finish.setOnClickListener(v -> {
             Study.finish(c);
             Study.goHome(c);
@@ -50,8 +52,7 @@ final class StudyOverlay {
         add(box, finish, 30);
         int more = Math.min(Study.STEP, Study.extraLeft(c));
         if (more > 0) {
-            Button extend = Ui.button(c, "+" + more + " min", false);
-            extend.setBackground(Ui.round(c, "#2E5248", 12));
+            Button extend = Ui.darkButton(c, "+" + more + " min");
             extend.setOnClickListener(v -> Study.extend(c));
             add(box, extend, 16);
         }

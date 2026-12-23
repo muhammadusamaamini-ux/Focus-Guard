@@ -28,7 +28,7 @@ public class FocusDial extends View {
         arc.setStyle(Paint.Style.STROKE);
         arc.setStrokeCap(Paint.Cap.ROUND);
         big.setTextAlign(Paint.Align.CENTER);
-        big.setTypeface(Typeface.create("sans-serif-light", Typeface.NORMAL));
+        big.setTypeface(Typeface.DEFAULT_BOLD);
         small.setTextAlign(Paint.Align.CENTER);
     }
 
@@ -61,7 +61,7 @@ public class FocusDial extends View {
         canvas.drawCircle(cx, cy, r, track);
 
         arc.setStrokeWidth(stroke);
-        arc.setColor(Color.parseColor(running ? Ui.GOLD : (Ui.dark ? "#7FC7B0" : "#5E9C8A")));
+        arc.setColor(Color.parseColor(running ? Ui.GOLD : Ui.ACCENT));
         float sweep = 360f * progress;
         if (sweep > 0.5f) canvas.drawArc(oval, -90f, sweep, false, arc);
 

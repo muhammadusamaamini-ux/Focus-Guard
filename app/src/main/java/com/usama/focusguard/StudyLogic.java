@@ -49,6 +49,25 @@ final class StudyLogic {
         return 0L;
     }
 
+    /** 6 AM on the study day that this moment belongs to. */
+    static long dayStart(long when) {
+        Calendar cal = Calendar.getInstance();
+        cal.setTimeInMillis(when - DAY_STARTS);
+        cal.set(Calendar.HOUR_OF_DAY, 6);
+        cal.set(Calendar.MINUTE, 0);
+        cal.set(Calendar.SECOND, 0);
+        cal.set(Calendar.MILLISECOND, 0);
+        return cal.getTimeInMillis();
+    }
+
+    /** When a task is due in the current study day, even if that has passed; 0 if it has no time today. */
+    static long dueToday(long now, boolean afterWake, int at, int days, long wokeAt) {
+        long start = dayStart(now);
+        if (afterWake && wokeAt < start) return 0L;
+        long due = nextDue(start - 1, afterWake, at, days, wokeAt);
+        return due > 0L && (afterWake || due < start + 24 * 60 * MIN) ? due : 0L;
+    }
+
     /** 20261223 for any time between 6 AM on the 23rd and 6 AM on the 24th. */
     static long studyDay(long when) {
         Calendar cal = Calendar.getInstance();

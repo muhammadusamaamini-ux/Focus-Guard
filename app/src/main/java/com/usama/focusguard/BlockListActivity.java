@@ -67,7 +67,7 @@ public class BlockListActivity extends Activity {
         sitesCard.setVisibility(View.GONE);
         col.addView(sitesCard, Ui.top(this, 12));
         LinearLayout webNote = Ui.card(this, Ui.CARD);
-        webNote.addView(Ui.text(this, "🌐 Websites", 17, Ui.INK, true));
+        webNote.addView(Ui.text(this, "Websites", 17, Ui.INK, true));
         webNote.addView(Ui.text(this, "Focus Guard no longer reads browser pages (that needed Accessibility, which "
                 + "banking apps don't allow). To keep distracting websites away during focus and bedtime, tick "
                 + "your browser in the list below.", 13, Ui.MUTED, false), Ui.top(this, 4));
@@ -105,10 +105,10 @@ public class BlockListActivity extends Activity {
         fullyLocked = Rules.focusActive(this) || Rules.sleepNow(this);
         Set<String> frozen = Rules.lockedApps(this);
         if (fullyLocked) {
-            lockText.setText("🔒 Locked while focus time or bedtime is on.");
+            lockText.setText("Locked while focus time or bedtime is on.");
             lockCard.setVisibility(View.VISIBLE);
         } else if (Rules.planLocked(this)) {
-            lockText.setText("🔒 Your weekly plan is locked until "
+            lockText.setText("Your weekly plan is locked until "
                     + Prefs.dateTime(this, Prefs.getLong(this, "plan_lock"))
                     + ". You can add more apps, but the ones you had when you locked it "
                     + "stay on the list until then.");

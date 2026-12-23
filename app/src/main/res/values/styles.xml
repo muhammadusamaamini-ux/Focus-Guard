@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Colours the switches, dialogs and time picker to match the app -->
+    <style name="AppLight" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:colorAccent">#17694F</item>
+        <item name="android:windowBackground">@color/paper_light</item>
+    </style>
+    <style name="AppDark" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:colorAccent">#6FCBA9</item>
+        <item name="android:windowBackground">@color/paper_dark</item>
+    </style>
+    <color name="paper_light">#F2F5F3</color>
+    <color name="paper_dark">#0E1513</color>
+</resources>

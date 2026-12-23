@@ -130,7 +130,7 @@ public class AppDetailActivity extends Activity {
     private void showLimit() {
         limitCard.removeAllViews();
         Integer lim = Prefs.getLimits(this).get(pkg);
-        limitCard.addView(Ui.text(this, "⏳ App timer", 17, Ui.INK, true));
+        limitCard.addView(Ui.text(this, "App timer", 17, Ui.INK, true));
         String txt;
         if (lim != null) {
             txt = "Daily limit: " + lim + " min. Used today: "

@@ -71,8 +71,8 @@ public class BarView extends View {
         for (int i = 0; i < n; i++) {
             float cx = slot * i + slot / 2f;
             float bh = values[i] <= 0 ? 0 : Math.max(Ui.dp(getContext(), 3), chartH * values[i] / max);
-            bar.setColor(Color.parseColor(i == selected ? Ui.GOLD : (Ui.dark ? "#3E5A51" : "#9DB5AC")));
-            if (selected < 0) bar.setColor(Color.parseColor("#5E9C8A"));
+            bar.setColor(Color.parseColor(i == selected ? Ui.ACCENT : (Ui.dark ? "#3A5249" : "#BFD6CC")));
+            if (selected < 0) bar.setColor(Color.parseColor(Ui.ACCENT));
             rect.set(cx - bw / 2f, topArea + chartH - bh, cx + bw / 2f, topArea + chartH);
             if (bh > 0) canvas.drawRoundRect(rect, radius, radius, bar);
             if (i < labels.length && labels[i] != null) {

@@ -39,6 +39,12 @@ final class StudyTask {
 
     String emoji() { return VIDEO.equals(type) ? "▶️" : LINK.equals(type) ? "🎓" : "📖"; }
 
+    int icon() {
+        if (VIDEO.equals(type)) return R.drawable.i_languages;
+        if (LINK.equals(type)) return R.drawable.i_graduation_cap;
+        return "book".equals(id) ? R.drawable.i_book_marked : R.drawable.i_book_open;
+    }
+
     JSONObject toJson() throws JSONException {
         return new JSONObject().put("id", id).put("name", name).put("type", type).put("pkg", pkg)
                 .put("find", find).put("link", link).put("minutes", minutes).put("extra", extra)

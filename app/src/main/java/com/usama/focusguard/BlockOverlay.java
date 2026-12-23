@@ -12,6 +12,7 @@ import android.view.KeyEvent;
 import android.view.View;
 import android.view.WindowManager;
 import android.widget.Button;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -27,7 +28,7 @@ public class BlockOverlay {
     private final Handler handler = new Handler(Looper.getMainLooper());
 
     private LinearLayout root;
-    private TextView icon;
+    private ImageView icon;
     private TextView title;
     private TextView message;
     private TextView timer;
@@ -125,24 +126,24 @@ public class BlockOverlay {
             return code == KeyEvent.KEYCODE_BACK;
         });
 
-        icon = centered(Ui.text(c, "🔒", 56, Ui.GOLD, false));
+        icon = Ui.icon(c, R.drawable.i_lock, Ui.GOLD);
         title = centered(Ui.text(c, "", 28, Ui.LIGHT, true));
         message = centered(Ui.text(c, "", 17, Ui.SOFT, false));
         timer = centered(Ui.text(c, "", 46, Ui.GOLD, true));
         timer.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
 
-        homeBtn = Ui.button(c, "Back to studying", true);
+        homeBtn = Ui.goldButton(c, "Back to studying");
         homeBtn.setOnClickListener(v -> {
             goHome();
         });
 
-        emBtn = Ui.button(c, "", false);
-        emBtn.setTextColor(Color.parseColor(Ui.LIGHT));
-        emBtn.setBackground(Ui.round(c, "#2E5248", 12));
+        emBtn = Ui.darkButton(c, "");
         emBtn.setOnClickListener(v -> emergencyTapped());
         emNote = centered(Ui.text(c, "", 13, Ui.SOFT, false));
 
-        root.addView(icon);
+        LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(Ui.dp(c, 64), Ui.dp(c, 64));
+        ilp.gravity = Gravity.CENTER_HORIZONTAL;
+        root.addView(icon, ilp);
         root.addView(title, spaced(12));
         root.addView(message, spaced(10));
         root.addView(timer, spaced(18));
@@ -184,7 +185,7 @@ public class BlockOverlay {
 
         if ("limit".equals(reason)) {
             Integer lim = pkg == null ? null : Prefs.getLimits(c).get(pkg);
-            icon.setText("⏳");
+            icon.setImageResource(R.drawable.i_hourglass);
             title.setText("App timer ran out");
             message.setText(appName() + " is paused for the rest of today. You've used your "
                     + (lim == null ? "" : lim + " ") + "minutes.\n\nIt opens again tomorrow. Your timers are "
@@ -196,7 +197,7 @@ public class BlockOverlay {
         if ("break".equals(reason)) {
             Integer lim = pkg == null ? null : Prefs.getLimits(c).get(pkg);
             long until = pkg == null ? 0L : Rules.breakUntil(c, pkg);
-            icon.setText("☕");
+            icon.setImageResource(R.drawable.i_hourglass);
             if (until > 0L) {
                 long left = lim == null ? 0L : Math.max(0L, lim * Rules.MIN - Prefs.getUsage(c, pkg));
                 title.setText("Session over");
@@ -213,7 +214,7 @@ public class BlockOverlay {
             return;
         }
         if ("guard".equals(reason)) {
-            icon.setText("🔒");
+            icon.setImageResource(R.drawable.i_lock);
             title.setText("Locked for now");
             message.setText("Focus Guard's settings can't be changed or switched off while focus time, "
                     + "bedtime or your weekly plan is on.");
@@ -224,7 +225,7 @@ public class BlockOverlay {
 
         String mode = Rules.mode(c);
         if (mode == null) {
-            icon.setText("✅");
+            icon.setImageResource(R.drawable.i_circle_check);
             title.setText("Unlocked");
             message.setText("Blocking is over. Everything is open again.");
             timer.setText("");
@@ -233,13 +234,13 @@ public class BlockOverlay {
         }
 
         if (Rules.FOCUS.equals(mode)) {
-            icon.setText("📚");
+            icon.setImageResource(R.drawable.i_book_open);
             title.setText("You're in study mode");
             message.setText(appName() + " is blocked during study mode.\nIt opens again at "
                     + clock(Rules.focusEndsAt(c)) + ".\n\nTime left:");
             timer.setText(Prefs.format(Rules.focusLeft(c)));
         } else {
-            icon.setText("🌙");
+            icon.setImageResource(R.drawable.i_moon);
             title.setText("It's bedtime");
             message.setText(appName() + " is blocked at bedtime.\nIt opens again at "
                     + Prefs.clock(c, Prefs.sleepEnd(c)) + ".\n\nTime left:");
@@ -258,7 +259,7 @@ public class BlockOverlay {
         } else if (Rules.emAvailable(c, mode)) {
             boolean confirming = now < confirmUntil;
             emBtn.setText(confirming ? "Tap again to open for " + lenMin + " min"
-                    : "🚨 Emergency: open for " + lenMin + " min");
+                    : "Emergency: open for " + lenMin + " min");
             Ui.enable(emBtn, true);
             emNote.setText(confirming
                     ? "Blocking pauses for " + lenMin + " min, then comes back on by itself."

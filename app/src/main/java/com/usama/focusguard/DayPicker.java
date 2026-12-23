@@ -37,6 +37,9 @@ public class DayPicker extends LinearLayout {
     }
 
     private void refresh() {
-        for (int d = 0; d < 7; d++) Ui.setChip(getContext(), buttons[d], (days & (1 << d)) != 0);
+        for (int d = 0; d < 7; d++) {
+            boolean on = (days & (1 << d)) != 0;
+            Ui.paint(getContext(), buttons[d], on ? Ui.ACCENT : Ui.PAPER, on ? Ui.ON_ACCENT : Ui.MUTED, 12);
+        }
     }
 }

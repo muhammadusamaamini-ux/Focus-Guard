@@ -73,7 +73,7 @@ public class PlanActivity extends Activity {
 
         if (locked) {
             LinearLayout lockCard = Ui.card(this, Ui.WARN);
-            lockCard.addView(Ui.text(this, "🔒 Locked until "
+            lockCard.addView(Ui.text(this, "Locked until "
                     + Prefs.dateTime(this, Prefs.getLong(this, "plan_lock"))
                     + ". You can change it after that.", 15, Ui.INK, true));
             col.addView(lockCard, Ui.top(this, 14));
@@ -81,7 +81,7 @@ public class PlanActivity extends Activity {
 
         // --- Daily limits (app timers) ---
         LinearLayout limCard = Ui.card(this, Ui.CARD);
-        limCard.addView(Ui.text(this, "⏳ App timers", 17, Ui.INK, true));
+        limCard.addView(Ui.text(this, "App timers", 17, Ui.INK, true));
         limCard.addView(Ui.text(this, "A daily time limit per app. When it's used up, the app is blocked "
                 + "until midnight.", 13, Ui.MUTED, false), Ui.top(this, 2));
         limitsBox = new LinearLayout(this);
@@ -99,7 +99,7 @@ public class PlanActivity extends Activity {
 
         // --- Bedtime ---
         LinearLayout bedCard = Ui.card(this, Ui.CARD);
-        sleepSwitch = header(bedCard, "🌙 Bedtime", sleepOn);
+        sleepSwitch = header(bedCard, "Bedtime", sleepOn);
         sleepSwitch.setOnCheckedChangeListener((b, on) -> {
             sleepOn = on;
             refreshEnabled();
@@ -125,7 +125,7 @@ public class PlanActivity extends Activity {
 
         // --- Focus schedule ---
         LinearLayout schCard = Ui.card(this, Ui.CARD);
-        schedSwitch = header(schCard, "🎯 Focus schedule", schedOn);
+        schedSwitch = header(schCard, "Focus schedule", schedOn);
         schedSwitch.setOnCheckedChangeListener((b, on) -> {
             schedOn = on;
             refreshEnabled();

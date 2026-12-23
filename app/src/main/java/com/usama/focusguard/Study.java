@@ -29,6 +29,8 @@ final class Study {
     static final int STEP = 2;   // minutes added by the "+2 min" button
     private static final long MISSED = 2 * 60 * Rules.MIN;   // reminders this late are still shown
 
+    private static final java.util.Map<String, Long> MISSES = new java.util.HashMap<>();
+
     // ---------- the plan ----------
 
     static List<StudyTask> tasks(Context c) {
@@ -262,6 +264,9 @@ final class Study {
         PackageManager pm = c.getPackageManager();
         if (!t.pkg.isEmpty()) return pm.getLaunchIntentForPackage(t.pkg) != null;
         if (t.find.isEmpty()) return false;
+        // Looking through every app is slow, so a miss is remembered for a few seconds.
+        Long missed = MISSES.get(t.find);
+        if (missed != null && System.currentTimeMillis() - missed < 20_000L) return false;
         Intent launcher = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
         for (ResolveInfo ri : pm.queryIntentActivities(launcher, 0)) {
             String label = String.valueOf(ri.loadLabel(pm)).replace('’', '\'').toLowerCase(Locale.ROOT);
@@ -273,6 +278,7 @@ final class Study {
                 return true;
             }
         }
+        MISSES.put(t.find, System.currentTimeMillis());
         return false;
     }
 
@@ -371,18 +377,48 @@ final class Study {
 
     static String when(Context c, StudyTask t) {
         if (!t.remind) return "No reminder";
-        if (t.at < 0) return "⚠️ Choose a reminder time";
+        if (t.at < 0) return "choose a reminder time";
         return (t.afterWake ? Prefs.duration(Math.max(1, t.at) * Rules.MIN) + " after waking" : Prefs.clock(c, t.at))
                 + " · " + Prefs.days(t.days);
     }
 
-    static String summary(Context c) {
-        StudyTask cur = find(c, currentId(c));
-        if (cur != null) return cur.name + (isOver(c) ? " · time is over" : " · " + Prefs.format(left(c)) + " left");
-        int done = 0;
-        for (StudyTask t : tasks(c)) if (doneToday(c, t.id)) done++;
-        long next = Prefs.getLong(c, "st_next");
-        String s = done > 0 ? done + " done today" : "Reminders that open your notes, book and courses";
-        return next > System.currentTimeMillis() ? s + " · next " + Prefs.dateTime(c, next) : s;
+    /** Today's time for a task, or 0 if it has none. */
+    static long dueToday(Context c, StudyTask t) {
+        return t.remind ? StudyLogic.dueToday(System.currentTimeMillis(), t.afterWake, t.at, t.days, wokeAt(c)) : 0L;
+    }
+
+    static boolean isToday(Context c, StudyTask t) {
+        if (dueToday(c, t) > 0L || doneToday(c, t.id)) return true;
+        if (t.remind && !t.afterWake && t.at >= 0) return false;
+        return StudyLogic.dayOn(t.days, StudyLogic.dayStart(System.currentTimeMillis()));
+    }
+
+    /** The undone task to do next today: the earliest time first, then tasks without a time. */
+    static StudyTask next(Context c) {
+        StudyTask best = null;
+        long bestDue = 0L;
+        for (StudyTask t : tasks(c)) {
+            if (!isToday(c, t) || doneToday(c, t.id)) continue;
+            long due = dueToday(c, t);
+            if (best == null || due > 0L && (bestDue == 0L || due < bestDue)) {
+                best = t;
+                bestDue = due;
+            }
+        }
+        return best;
+    }
+
+    /** "Continues at video 3, 04:12", or "" when a course hasn't been started. */
+    static String place(Context c, StudyTask t) {
+        if (!StudyTask.VIDEO.equals(t.type)) return "";
+        try {
+            org.json.JSONObject p = new org.json.JSONObject(Prefs.sp(c).getString("st_pos_" + t.id, "{}"));
+            String[] yt = StudyLogic.youtube(t.link);
+            if (yt == null || !t.link.equals(p.optString("link"))) return "";
+            String at = Prefs.format((long) (p.optDouble("time", 0) * 1000));
+            return yt[0].isEmpty() ? "Continues at " + at : "Continues at video " + (p.optInt("index") + 1) + ", " + at;
+        } catch (JSONException e) {
+            return "";
+        }
     }
 }
