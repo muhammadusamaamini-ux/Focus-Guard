@@ -967,7 +967,31 @@ public class MainActivity extends Activity {
         LinearLayout app = Ui.listCard(this);
         app.addView(Ui.listRow(this, "⬇️", "Check for updates",
                 "Installed: build " + Updater.installedBuild(this), v -> Updater.check(this)));
+        app.addView(Ui.divider(this));
+        app.addView(Ui.listRow(this, "🔐", "Move to the secure version",
+                "One-time reinstall with a private signing key", v -> moveToSecureVersion()));
         settingsBody.addView(app, Ui.top(this, 8));
+    }
+
+    /** One-time switch to the build signed with a private key: needs an uninstall and fresh install. */
+    private void moveToSecureVersion() {
+        new AlertDialog.Builder(this)
+                .setTitle("Move to the secure version")
+                .setMessage("Future versions are signed with a private key, so nobody else can make a fake "
+                        + "Focus Guard update. Your phone can't switch keys by updating, so it's a one-time "
+                        + "reinstall:\n\n"
+                        + "1. Tap Continue. Uninstall protection is paused for 15 minutes and App info opens.\n"
+                        + "2. Tap Uninstall.\n"
+                        + "3. Install the new version from the link Claude gave you, and set up your "
+                        + "permissions, lists and plan again.\n\n"
+                        + "Your settings, plan and usage history are removed when you uninstall.")
+                .setPositiveButton("Continue", (d, w) -> {
+                    Prefs.putLong(this, "guard_pause_until", System.currentTimeMillis() + 15 * Rules.MIN);
+                    startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+                            .setData(Uri.parse("package:" + getPackageName())));
+                })
+                .setNegativeButton("Not now", null)
+                .show();
     }
 
     // ---------- banking apps ----------

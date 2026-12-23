@@ -233,7 +233,8 @@ public class GuardService extends Service {
 
         // 1. Protect Focus Guard while anything is locked: no uninstalling, and no switching off
         //    its permissions. App info pages are blocked only during focus and bedtime.
-        if (Rules.guardOn(this) && cls != null) {
+        boolean guardPaused = System.currentTimeMillis() < Prefs.getLong(this, "guard_pause_until");
+        if (Rules.guardOn(this) && cls != null && !guardPaused) {
             boolean installer = pkg.contains("packageinstaller") && cls.contains(UNINSTALL);
             boolean settings = pkg.contains("settings") || pkg.contains("permissioncontroller")
                     || pkg.contains("securitycenter") || pkg.contains("safecenter");

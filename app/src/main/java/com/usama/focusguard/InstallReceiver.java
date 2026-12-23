@@ -22,6 +22,10 @@ public class InstallReceiver extends BroadcastReceiver {
             }
         } else if (status == PackageInstaller.STATUS_SUCCESS) {
             Rules.toast(c, "Focus Guard is updated.");
+        } else if (status == PackageInstaller.STATUS_FAILURE_CONFLICT
+                || status == PackageInstaller.STATUS_FAILURE_INCOMPATIBLE) {
+            Rules.toast(c, "This update needs a one-time reinstall. Open Focus Guard → Settings → "
+                    + "Move to the secure version.");
         } else if (status != PackageInstaller.STATUS_FAILURE_ABORTED) {
             String msg = i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE);
             Rules.toast(c, "The update didn't install" + (msg == null ? "" : " (" + msg + ")")
