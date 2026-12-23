@@ -17,19 +17,22 @@ android {
     }
 
     // Fixed signing key, so every new build installs over the old one.
+    // The signing key is private: GitHub keeps it as a hidden secret and hands it to the build.
+    // It's never stored in this repository, so nobody else can sign a fake Focus Guard update.
     signingConfigs {
-        debug {
-            storeFile file('focusguard.keystore')
-            storePassword 'android'
-            keyAlias 'androiddebugkey'
-            keyPassword 'android'
+        release {
+            storeFile file(System.getenv('FG_KEYSTORE') ?: 'missing.keystore')
+            storeType 'pkcs12'
+            storePassword System.getenv('FG_KEYSTORE_PASSWORD') ?: ''
+            keyAlias 'focusguard'
+            keyPassword System.getenv('FG_KEYSTORE_PASSWORD') ?: ''
         }
     }
 
     buildTypes {
         release {
             minifyEnabled false
-            signingConfig signingConfigs.debug
+            signingConfig signingConfigs.release
         }
     }
 

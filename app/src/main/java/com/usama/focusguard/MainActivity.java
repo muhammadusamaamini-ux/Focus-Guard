@@ -967,9 +967,6 @@ public class MainActivity extends Activity {
         LinearLayout app = Ui.listCard(this);
         app.addView(Ui.listRow(this, "⬇️", "Check for updates",
                 "Installed: build " + Updater.installedBuild(this), v -> Updater.check(this)));
-        app.addView(Ui.divider(this));
-        app.addView(Ui.listRow(this, "🔐", "Move to the secure version",
-                "One-time reinstall with a private signing key", v -> moveToSecureVersion()));
         settingsBody.addView(app, Ui.top(this, 8));
     }
 
