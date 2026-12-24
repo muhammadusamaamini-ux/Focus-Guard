@@ -205,6 +205,7 @@ public class BlockOverlay {
                         + (lim == null ? "" : " for up to " + Prefs.duration(Math.min(left, Rules.sessionLength(lim))))
                         + ".\n\nTime left:");
                 timer.setText(Prefs.format(until - now));
+                showEmergency(c, Rules.BREAK, now);
             } else {
                 title.setText("Break is over");
                 message.setText(appName() + " can be used again.");
@@ -247,15 +248,21 @@ public class BlockOverlay {
             timer.setText(Prefs.format(Rules.sleepEndsAt(c) - now));
         }
 
-        // Emergency minutes
+        showEmergency(c, mode, now);
+    }
+
+    /** The emergency button: focus, bedtime, or an app's session break. */
+    private void showEmergency(Context c, String mode, long now) {
+        boolean brk = Rules.BREAK.equals(mode);
         long lenMin = Rules.emLength(mode) / Rules.MIN;
-        String per = Rules.SLEEP.equals(mode) ? "once an hour" : "once every 20 minutes";
+        String per = Rules.FOCUS.equals(mode) ? "once every 20 minutes" : "once an hour";
         emBtn.setVisibility(View.VISIBLE);
         emNote.setVisibility(View.VISIBLE);
-        if (Rules.emergencyOn(c)) {
+        boolean on = brk ? Rules.breakEmergencyOn(c, pkg) : Rules.emergencyOn(c);
+        if (on) {
             emBtn.setText("Emergency time is on");
             Ui.enable(emBtn, false);
-            emNote.setText(Prefs.format(Prefs.getLong(c, "em_until") - now) + " left");
+            emNote.setText(Prefs.format(Prefs.getLong(c, brk ? "embrk_until" : "em_until") - now) + " left");
         } else if (Rules.emAvailable(c, mode)) {
             boolean confirming = now < confirmUntil;
             emBtn.setText(confirming ? "Tap again to open for " + lenMin + " min"
@@ -273,15 +280,18 @@ public class BlockOverlay {
 
     /** First tap asks for confirmation; a second tap within 5 seconds opens the app. */
     private void emergencyTapped() {
-        String mode = Rules.mode(svc);
-        if (mode == null || Rules.emergencyOn(svc) || !Rules.emAvailable(svc, mode)) return;
+        boolean brk = "break".equals(reason);
+        String mode = brk ? Rules.BREAK : Rules.mode(svc);
+        if (mode == null || !Rules.emAvailable(svc, mode)) return;
+        if (brk ? Rules.breakEmergencyOn(svc, pkg) : Rules.emergencyOn(svc)) return;
         long now = System.currentTimeMillis();
         if (now >= confirmUntil) {
             confirmUntil = now + 5_000L;
             update();
             return;
         }
-        Rules.useEmergency(svc, mode);
+        if (brk) Rules.useBreakEmergency(svc, pkg);
+        else Rules.useEmergency(svc, mode);
         String open = pkg;
         hide();
         Intent i = open == null ? null : svc.getPackageManager().getLaunchIntentForPackage(open);

@@ -23,9 +23,28 @@ public final class Rules {
     public static final long WEEK = 7L * 24L * 60L * MIN;
 
     // Emergency: 2 minutes per 20 minutes during focus, 5 minutes per hour at bedtime.
+    /** A timed app's 1-hour break between sessions. */
+    public static final String BREAK = "break";
+
+    // Emergency: 2 min per 20 min in focus, 5 min per hour at bedtime, 2 min per hour during a session break.
     public static long emLength(String mode) { return SLEEP.equals(mode) ? 5 * MIN : 2 * MIN; }
 
-    public static long emPeriod(String mode) { return SLEEP.equals(mode) ? 60 * MIN : 20 * MIN; }
+    public static long emPeriod(String mode) {
+        return SLEEP.equals(mode) || BREAK.equals(mode) ? 60 * MIN : 20 * MIN;
+    }
+
+    /** Emergency minutes during an app's session break: open for just that app. */
+    public static boolean breakEmergencyOn(Context c, String pkg) {
+        return pkg != null && pkg.equals(Prefs.sp(c).getString("embrk_pkg", null))
+                && System.currentTimeMillis() < Prefs.getLong(c, "embrk_until");
+    }
+
+    public static void useBreakEmergency(Context c, String pkg) {
+        long now = System.currentTimeMillis();
+        Prefs.putLong(c, "em_last_" + BREAK, now);
+        Prefs.putLong(c, "embrk_until", now + emLength(BREAK));
+        Prefs.sp(c).edit().putString("embrk_pkg", pkg).commit();
+    }
 
     // ---------- time windows ----------
 

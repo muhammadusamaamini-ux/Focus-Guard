@@ -302,7 +302,7 @@ public class GuardService extends Service {
             block("limit", pkg);
             return;
         }
-        if (lim != null && Rules.breakUntil(this, pkg) > 0L) {
+        if (lim != null && Rules.breakUntil(this, pkg) > 0L && !Rules.breakEmergencyOn(this, pkg)) {
             block("break", pkg);
             return;
         }
