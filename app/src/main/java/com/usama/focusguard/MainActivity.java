@@ -56,6 +56,7 @@ public class MainActivity extends Activity {
     private int ticks;
 
     private LinearLayout accCard;
+    private LinearLayout batteryCard;
 
     // Usage data shared by Home and Dashboard
     private UsageData.Day[] week;
@@ -154,6 +155,18 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams accLp = Ui.top(this, 0);
         accLp.setMargins(Ui.dp(this, 14), Ui.dp(this, 10), Ui.dp(this, 14), 0);
         root.addView(accCard, accLp);
+
+        // The phone may stop the blocker in the background to save battery.
+        batteryCard = Ui.card(this, Ui.WARN);
+        batteryCard.addView(Ui.text(this, "⚠️ Your phone may stop the blocker", 15, Ui.INK, true));
+        batteryCard.addView(Ui.text(this, "Allow Focus Guard to run in the background, so timers and focus "
+                + "keep working while the app is closed.", 13, Ui.INK, false), Ui.top(this, 2));
+        Button bat = Ui.button(this, "Allow", false);
+        bat.setOnClickListener(v -> askBattery());
+        batteryCard.addView(bat, Ui.top(this, 8));
+        LinearLayout.LayoutParams batLp = Ui.top(this, 0);
+        batLp.setMargins(Ui.dp(this, 14), Ui.dp(this, 10), Ui.dp(this, 14), 0);
+        root.addView(batteryCard, batLp);
 
         FrameLayout content = new FrameLayout(this);
         root.addView(content, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
@@ -915,6 +928,27 @@ public class MainActivity extends Activity {
         perms.addView(Ui.divider(this));
         permRow(perms, "Battery: unrestricted", "Keeps the blocker running in the background", batteryOk(),
                 this::askBattery);
+        final Intent autostart = autostartIntent();
+        if (autostart != null) {
+            perms.addView(Ui.divider(this));
+            LinearLayout as = Ui.listRow(this, "🔁", "Autostart",
+                    "On your phone, turn on Autostart for Focus Guard too", null);
+            Button open = Ui.chip(this, "Open");
+            Ui.setChip(this, open, true);
+            open.setOnClickListener(v -> {
+                try {
+                    startActivity(autostart);
+                } catch (Exception e) {
+                    Rules.toast(this, "Open your phone's battery or app settings and allow Autostart.");
+                }
+            });
+            as.addView(open);
+            perms.addView(as);
+        }
+        perms.addView(Ui.divider(this));
+        perms.addView(Ui.listRow(this, GuardService.instance != null ? "✅" : "⚪", "Blocker running",
+                GuardService.instance != null ? "Working in the background"
+                        : "Not running right now: check the permissions above", null));
         perms.addView(Ui.divider(this));
         permRow(perms, "Notifications", "Start focus from the notification bar", !needsNotifications(),
                 this::askNotifications);
@@ -1102,8 +1136,33 @@ public class MainActivity extends Activity {
         Prefs.putBool(this, "old_bank_shortcuts_cleared", true);
     }
 
+    /** Phone makers' own "Autostart" screens, which can stop background apps even when battery is unrestricted. */
+    private Intent autostartIntent() {
+        String[][] screens = {
+                {"com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity"},
+                {"com.coloros.safecenter", "com.coloros.safecenter.permission.startup.StartupAppListActivity"},
+                {"com.coloros.safecenter", "com.coloros.safecenter.startupapp.StartupAppListActivity"},
+                {"com.oplus.safecenter", "com.oplus.safecenter.permission.startup.StartupAppListActivity"},
+                {"com.vivo.permissionmanager", "com.vivo.permissionmanager.activity.BgStartUpManagerActivity"},
+                {"com.iqoo.secure", "com.iqoo.secure.ui.phoneoptimize.AddWhiteListActivity"},
+                {"com.huawei.systemmanager", "com.huawei.systemmanager.startupmgr.ui.StartupNormalAppListActivity"},
+                {"com.transsion.phonemaster", "com.cyin.himgr.autostart.AutoStartActivity"},
+                {"com.asus.mobilemanager", "com.asus.mobilemanager.autostart.AutoStartActivity"},
+                {"com.letv.android.letvsafe", "com.letv.android.letvsafe.AutobootManageActivity"},
+        };
+        for (String[] sc : screens) {
+            Intent i = new Intent().setClassName(sc[0], sc[1]);
+            try {
+                if (getPackageManager().resolveActivity(i, 0) != null) return i;
+            } catch (Exception ignored) {
+            }
+        }
+        return null;
+    }
+
     private void refreshTop() {
         accCard.setVisibility(Rules.blockerOn(this) ? View.GONE : View.VISIBLE);
+        batteryCard.setVisibility(Rules.blockerOn(this) && !batteryOk() ? View.VISIBLE : View.GONE);
         weekCard.setVisibility(Rules.weekOver(this) ? View.VISIBLE : View.GONE);
     }
 

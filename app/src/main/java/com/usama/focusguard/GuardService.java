@@ -68,6 +68,7 @@ public class GuardService extends Service {
     /** Starts the blocker if its permissions are in place. Safe to call often. */
     public static void start(Context c) {
         if (!Rules.blockerOn(c)) return;
+        Watchdog.schedule(c);
         Intent i = new Intent(c, GuardService.class);
         try {
             if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i);
@@ -97,7 +98,15 @@ public class GuardService extends Service {
         lastQuery = System.currentTimeMillis() - 60_000L;
         lastTickAt = SystemClock.elapsedRealtime();
         handler.post(tick);
+        Watchdog.schedule(this);
         new Thread(() -> Bank.detect(getApplicationContext())).start();
+    }
+
+    /** Swiping Focus Guard away from recent apps can stop it on some phones: come back in a few seconds. */
+    @Override
+    public void onTaskRemoved(Intent rootIntent) {
+        Watchdog.schedule(this, 3_000L);
+        super.onTaskRemoved(rootIntent);
     }
 
     private void goForeground() {
@@ -124,6 +133,7 @@ public class GuardService extends Service {
     @Override
     public void onDestroy() {
         if (instance == this) instance = null;
+        if (Rules.blockerOn(this)) Watchdog.schedule(this, 5_000L);
         handler.removeCallbacks(tick);
         if (overlay != null) overlay.hide();
         super.onDestroy();
