@@ -158,7 +158,7 @@ public class MainActivity extends Activity {
 
         // The phone may stop the blocker in the background to save battery.
         batteryCard = Ui.card(this, Ui.WARN);
-        batteryCard.addView(Ui.text(this, "⚠️ Your phone may stop the blocker", 15, Ui.INK, true));
+        batteryCard.addView(Ui.text(this, "Your phone may stop the blocker", 15, Ui.INK, true));
         batteryCard.addView(Ui.text(this, "Allow Focus Guard to run in the background, so timers and focus "
                 + "keep working while the app is closed.", 13, Ui.INK, false), Ui.top(this, 2));
         Button bat = Ui.button(this, "Allow", false);
