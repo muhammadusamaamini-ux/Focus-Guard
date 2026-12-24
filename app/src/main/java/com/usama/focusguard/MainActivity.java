@@ -931,7 +931,7 @@ public class MainActivity extends Activity {
         final Intent autostart = autostartIntent();
         if (autostart != null) {
             perms.addView(Ui.divider(this));
-            LinearLayout as = Ui.listRow(this, "🔁", "Autostart",
+            LinearLayout as = Ui.listRow(this, R.drawable.i_smartphone, "Autostart",
                     "On your phone, turn on Autostart for Focus Guard too", null);
             Button open = Ui.chip(this, "Open");
             Ui.setChip(this, open, true);
@@ -946,7 +946,8 @@ public class MainActivity extends Activity {
             perms.addView(as);
         }
         perms.addView(Ui.divider(this));
-        perms.addView(Ui.listRow(this, GuardService.instance != null ? "✅" : "⚪", "Blocker running",
+        perms.addView(Ui.listRow(this, GuardService.instance != null ? R.drawable.i_check : R.drawable.i_circle,
+                "Blocker running",
                 GuardService.instance != null ? "Working in the background"
                         : "Not running right now: check the permissions above", null));
         perms.addView(Ui.divider(this));
